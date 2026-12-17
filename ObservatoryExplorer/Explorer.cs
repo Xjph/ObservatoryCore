@@ -16,10 +16,7 @@ namespace Observatory.Explorer
         private string currentSystem = string.Empty;
         private ulong currentSystemId64 = 0; // for indexing into above dictionaries.
 
-        internal Explorer(
-            ExplorerWorker explorerWorker,
-            IObservatoryCore core
-        )
+        internal Explorer(ExplorerWorker explorerWorker, IObservatoryCore core)
         {
             SystemBodyHistory = new();
             BodySignalHistory = new();
@@ -368,13 +365,15 @@ namespace Observatory.Explorer
                 CustomCriteriaManager.CustomAllBodies(allBodies, SystemBodyHistory);
         }
 
-        public void ProcessSignalScan(SAASignalsFound signalsFound)
+        public void ProcessSignalScan<T>(T signalsFound)
+            where T : JournalBase
         {
             if (ExplorerWorker.settings.EnableCustomCriteria)
                 CustomCriteriaManager.CustomSignals(signalsFound, SystemBodyHistory);
         }
 
-        public void ProcessJump(FSDJump jump)
+        public void ProcessJump<T>(T jump)
+            where T : JournalBase
         {
             if (ExplorerWorker.settings.EnableCustomCriteria)
                 CustomCriteriaManager.CustomJump(jump, SystemBodyHistory);
@@ -382,8 +381,17 @@ namespace Observatory.Explorer
 
         private void SendNotification(Scan scanEvent, string detail, string extendedDetail)
         {
-            string bodyAffix, bodyLabel, spokenAffix;
-            MakeShortBodyTitle(scanEvent.StarSystem, scanEvent.BodyName, scanEvent.PlanetClass == "Barycentre", out bodyAffix, out bodyLabel, out spokenAffix);
+            string bodyAffix,
+                bodyLabel,
+                spokenAffix;
+            MakeShortBodyTitle(
+                scanEvent.StarSystem,
+                scanEvent.BodyName,
+                scanEvent.PlanetClass == "Barycentre",
+                out bodyAffix,
+                out bodyLabel,
+                out spokenAffix
+            );
 
             NotificationArgs args = new()
             {
@@ -407,16 +415,31 @@ namespace Observatory.Explorer
         )
         {
             // See if the title is a system or body name that we have scans for and if so, handle it like native explorer notifications.
-            if (title.StartsWith(currentSystem) && SystemBodyHistory.ContainsKey(currentSystemId64) && coalescingId.HasValue && coalescingId.Value >= 0)
+            if (
+                title.StartsWith(currentSystem)
+                && SystemBodyHistory.ContainsKey(currentSystemId64)
+                && coalescingId.HasValue
+                && coalescingId.Value >= 0
+            )
             {
                 var systemBodies = SystemBodyHistory[currentSystemId64];
 
                 ScanBaryCentre barycentreFromCoalescingId = null;
                 if (BarycentreHistory.ContainsKey(currentSystemId64))
-                    BarycentreHistory[currentSystemId64].TryGetValue(coalescingId.Value, out barycentreFromCoalescingId);
+                    BarycentreHistory[currentSystemId64]
+                        .TryGetValue(coalescingId.Value, out barycentreFromCoalescingId);
 
-                string bodyAffix, bodyLabel, spokenAffix;
-                MakeShortBodyTitle(currentSystem, title, barycentreFromCoalescingId is not null, out bodyAffix, out bodyLabel, out spokenAffix);
+                string bodyAffix,
+                    bodyLabel,
+                    spokenAffix;
+                MakeShortBodyTitle(
+                    currentSystem,
+                    title,
+                    barycentreFromCoalescingId is not null,
+                    out bodyAffix,
+                    out bodyLabel,
+                    out spokenAffix
+                );
 
                 NotificationArgs argsWithShortName = new()
                 {
@@ -444,8 +467,14 @@ namespace Observatory.Explorer
             ObservatoryCore.SendNotification(args);
         }
 
-        private static void MakeShortBodyTitle(string systemName, string bodyName, bool bodyIsBarycentre,
-            out string bodyAffix, out string bodyLabel, out string spokenAffix)
+        private static void MakeShortBodyTitle(
+            string systemName,
+            string bodyName,
+            bool bodyIsBarycentre,
+            out string bodyAffix,
+            out string bodyLabel,
+            out string spokenAffix
+        )
         {
             if (systemName != null && bodyName.StartsWith(systemName))
             {
@@ -457,7 +486,9 @@ namespace Observatory.Explorer
                 bodyAffix = " " + bodyName;
             }
 
-            bodyLabel = System.Security.SecurityElement.Escape(bodyIsBarycentre ? "Barycentre" : "Body");
+            bodyLabel = System.Security.SecurityElement.Escape(
+                bodyIsBarycentre ? "Barycentre" : "Body"
+            );
             if (bodyAffix.Length > 0)
             {
                 if (bodyAffix.Contains("Ring"))

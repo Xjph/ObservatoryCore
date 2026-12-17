@@ -1,10 +1,4 @@
-﻿using System;
-using System.Collections.Immutable;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-
-namespace Observatory.Framework.Files.Journal
+﻿namespace Observatory.Framework.Files.Journal
 {
     public class Disembark : JournalBase
     {

@@ -18,6 +18,8 @@ namespace Observatory.Framework.Files.ParameterTypes
 
         public string ExperimentalEffect { get; init; }
 
+        public string ExperimentalEffect_Localised { get; init; }
+
         public ImmutableList<Modifiers> Modifiers { get; init; }
     }
 }

@@ -44,5 +44,7 @@ namespace Observatory.Framework.Files
 
         public const string UnusedMessage =
             "Documented by Frontier, but no occurances of this value ever found in real journal data.";
+
+        public const string LawUpdate = "Removed in the Law & Disorder update.";
     }
 }

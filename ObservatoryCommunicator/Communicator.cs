@@ -6,6 +6,7 @@ using static Observatory.Framework.PluginActionUI;
 
 namespace Observatory.Communicator
 {
+    [PluginGuid("581B2F03-1C16-4F02-9E20-E3BEF5E9518B")]
     public class Communicator : IObservatoryWorker
     {
         public Communicator()

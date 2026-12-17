@@ -9,6 +9,7 @@
         public string Category_Localised { get; init; }
         public uint BuyPrice { get; init; }
         public uint SellPrice { get; init; }
+        public uint MeanPrice { get; init; }
         public int StockBracket { get; init; }
         public int DemandBracket { get; init; }
         public int Stock { get; init; }

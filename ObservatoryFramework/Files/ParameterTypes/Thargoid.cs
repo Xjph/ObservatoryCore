@@ -21,5 +21,8 @@ namespace Observatory.Framework.Files.ParameterTypes
 
         [JsonPropertyName("TG_ENCOUNTER_TOTAL_LAST_SHIP")]
         public string LastShip { get; init; }
+
+        [JsonPropertyName("TG_SCOUT_COUNT")]
+        public int ScoutCount { get; init; }
     }
 }

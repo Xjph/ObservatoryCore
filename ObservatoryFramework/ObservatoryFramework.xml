@@ -53,11 +53,18 @@
             <summary>
             Specifies the width of a settings column in the settings view. There are two columns.
             </summary>
+            <remarks>
+            Specifies the width of a settings column in the settings view. There are two columns.
+            </remarks>
+            <param name="width">Provides a hint of the width of a settings column.</param>
         </member>
         <member name="M:Observatory.Framework.SettingSuggestedColumnWidth.#ctor(System.Int32)">
             <summary>
             Specifies the width of a settings column in the settings view. There are two columns.
             </summary>
+            <remarks>
+            Specifies the width of a settings column in the settings view. There are two columns.
+            </remarks>
             <param name="width">Provides a hint of the width of a settings column.</param>
         </member>
         <member name="P:Observatory.Framework.SettingSuggestedColumnWidth.Width">
@@ -69,6 +76,7 @@
             <summary>
             Specifies text to display as the name of the setting in the UI instead of the property name.
             </summary>
+            <param name="name">Name to display</param>
         </member>
         <member name="M:Observatory.Framework.SettingDisplayName.#ctor(System.String)">
             <summary>
@@ -85,6 +93,7 @@
             <summary>
             Starts a new visual group of settings beginning with the current setting with an optional label.
             </summary>
+            <param name="label">An optional label describing the group.</param>
         </member>
         <member name="M:Observatory.Framework.SettingNewGroup.#ctor(System.String)">
             <summary>
@@ -111,6 +120,7 @@
             <summary>
             Specify backing value used by Dictionary&lt;string, object&gt; to indicate selected option.
             </summary>
+            <param name="property">Property name for backing value.</param>
         </member>
         <member name="M:Observatory.Framework.SettingBackingValue.#ctor(System.String)">
             <summary>
@@ -127,6 +137,10 @@
             <summary>
             Specify bounds for numeric inputs.
             </summary>
+            <param name="minimum">Minimum allowed value.</param>
+            <param name="maximum">Maximum allowed value.</param>
+            <param name="increment">Increment between allowed values in slider/roller inputs.</param>
+            <param name="precision">The number of digits to display for non integer values.</param>
         </member>
         <member name="M:Observatory.Framework.SettingNumericBounds.#ctor(System.Double,System.Double,System.Double,System.Int32)">
             <summary>
@@ -157,10 +171,28 @@
             The number of digits to display for non integer values.
             </summary>
         </member>
+        <member name="T:Observatory.Framework.SettingFileFilter">
+            <summary>
+            Specify a file filter for FileInfo browse dialogs.
+            </summary>
+            <param name="filter">The file filter string (e.g., "Text Files (*.txt)|*.txt|All Files (*.*)|*.*").</param>
+        </member>
+        <member name="M:Observatory.Framework.SettingFileFilter.#ctor(System.String)">
+            <summary>
+            Specify a file filter for FileInfo browse dialogs.
+            </summary>
+            <param name="filter">The file filter string (e.g., "Text Files (*.txt)|*.txt|All Files (*.*)|*.*").</param>
+        </member>
+        <member name="P:Observatory.Framework.SettingFileFilter.Filter">
+            <summary>
+            The file filter string.
+            </summary>
+        </member>
         <member name="T:Observatory.Framework.ColumnSuggestedWidth">
             <summary>
             Suggests default column width when building basic plugin grid UI.
             </summary>
+            <param name="width">The suggested width of the annotated column.</param>
         </member>
         <member name="M:Observatory.Framework.ColumnSuggestedWidth.#ctor(System.Int32)">
             <summary>
@@ -593,6 +625,26 @@
             Event generated when the full spectrum scanner finds surface signals on a body.
             </summary>
         </member>
+        <member name="P:Observatory.Framework.Files.Journal.FSSBodySignals.SystemAddress">
+            <summary>
+            Unique ID of current system.
+            </summary>
+        </member>
+        <member name="P:Observatory.Framework.Files.Journal.FSSBodySignals.BodyName">
+            <summary>
+            Name of the scanned body.
+            </summary>
+        </member>
+        <member name="P:Observatory.Framework.Files.Journal.FSSBodySignals.BodyID">
+            <summary>
+            ID of the body within the system.
+            </summary>
+        </member>
+        <member name="P:Observatory.Framework.Files.Journal.FSSBodySignals.Signals">
+            <summary>
+            List of signals found.
+            </summary>
+        </member>
         <member name="T:Observatory.Framework.Files.Journal.FSSDiscoveryScan">
             <summary>
             Event generated when using the discovery scanner (honk) to initially scan system.
@@ -693,6 +745,16 @@
             Indicator if the signal is a station which can be docked with.
             </summary>
         </member>
+        <member name="P:Observatory.Framework.Files.Journal.FSSSignalDiscovered.SpawningPower">
+            <summary>
+            Powerplay power which spawned this signal.
+            </summary>
+        </member>
+        <member name="P:Observatory.Framework.Files.Journal.FSSSignalDiscovered.OpposingPower">
+            <summary>
+            Powerplay power which opposes this signal.
+            </summary>
+        </member>
         <member name="T:Observatory.Framework.Files.Journal.MaterialCollected">
             <summary>
             Event generated when a material resource is collected.
@@ -721,6 +783,26 @@
         <member name="T:Observatory.Framework.Files.Journal.MaterialDiscarded">
             <summary>
             Event generated when discarding held material resources.
+            </summary>
+        </member>
+        <member name="P:Observatory.Framework.Files.Journal.MaterialDiscarded.Category">
+            <summary>
+            Category to which the material belongs.
+            </summary>
+        </member>
+        <member name="P:Observatory.Framework.Files.Journal.MaterialDiscarded.Name">
+            <summary>
+            Name of the material.
+            </summary>
+        </member>
+        <member name="P:Observatory.Framework.Files.Journal.MaterialDiscarded.Name_Localised">
+            <summary>
+            Localised name of the material.
+            </summary>
+        </member>
+        <member name="P:Observatory.Framework.Files.Journal.MaterialDiscarded.Count">
+            <summary>
+            Count of the material.
             </summary>
         </member>
         <member name="T:Observatory.Framework.Files.Journal.MaterialDiscovered">
@@ -861,6 +943,56 @@
         <member name="T:Observatory.Framework.Files.Journal.Scan">
             <summary>
             Journal "Scan" event generated when directly FSS scanning, from automatic proximity scans, or nav beacon data.
+            </summary>
+        </member>
+        <member name="P:Observatory.Framework.Files.Journal.Scan.StarSystem">
+            <summary>
+            Name of star system containing scanned body.
+            </summary>
+        </member>
+        <member name="P:Observatory.Framework.Files.Journal.Scan.SystemAddress">
+            <summary>
+            64-bit unique identifier for the current star system. Also known as the system's "ID64".
+            </summary>
+        </member>
+        <member name="P:Observatory.Framework.Files.Journal.Scan.BodyID">
+            <summary>
+            Id number of body within a system.
+            </summary>
+        </member>
+        <member name="P:Observatory.Framework.Files.Journal.Scan.SemiMajorAxis">
+            <summary>
+            Orbital semi-major axis in metres.<br/>Distance from the body's centre of gravity to the parent's centre of gravity at the most distant point in the orbit.
+            </summary>
+        </member>
+        <member name="P:Observatory.Framework.Files.Journal.Scan.Eccentricity">
+            <summary>
+            Orbital eccentricity.<br/>0: perfectly circular, 0 &gt; x &gt; 1: eccentric, 1: parabolic (escape) trajectory.<br/>(You should not ever see 1 or 0.)
+            </summary>
+        </member>
+        <member name="P:Observatory.Framework.Files.Journal.Scan.OrbitalInclination">
+            <summary>
+            Orbital inclination in degrees.
+            </summary>
+        </member>
+        <member name="P:Observatory.Framework.Files.Journal.Scan.Periapsis">
+            <summary>
+            Argument of periapsis in degrees.
+            </summary>
+        </member>
+        <member name="P:Observatory.Framework.Files.Journal.Scan.OrbitalPeriod">
+            <summary>
+            Orbital period in seconds.
+            </summary>
+        </member>
+        <member name="P:Observatory.Framework.Files.Journal.Scan.AscendingNode">
+            <summary>
+            Longitude of the ascending node in degrees.
+            </summary>
+        </member>
+        <member name="P:Observatory.Framework.Files.Journal.Scan.MeanAnomaly">
+            <summary>
+            Mean anomaly in degrees.
             </summary>
         </member>
         <member name="P:Observatory.Framework.Files.Journal.Scan.ScanType">
@@ -1174,6 +1306,11 @@
             Name of the station at which this event occurred.
             </summary>
         </member>
+        <member name="P:Observatory.Framework.Files.Journal.Embark.StationName">
+            <summary>
+            Name of the station at which this event occurred.
+            </summary>
+        </member>
         <member name="P:Observatory.Framework.Files.Journal.Market.StationName">
             <summary>
             Name of the station at which this event occurred.
@@ -1204,7 +1341,27 @@
             Name of the station at which this event occurred.
             </summary>
         </member>
+        <member name="P:Observatory.Framework.Files.Journal.DockingCancelled.StationName">
+            <summary>
+            Name of the station at which this event occurred.
+            </summary>
+        </member>
+        <member name="P:Observatory.Framework.Files.Journal.DockingDenied.StationName">
+            <summary>
+            Name of the station at which this event occurred.
+            </summary>
+        </member>
+        <member name="P:Observatory.Framework.Files.Journal.DockingGranted.StationName">
+            <summary>
+            Name of the station at which this event occurred.
+            </summary>
+        </member>
         <member name="P:Observatory.Framework.Files.Journal.DockingRequested.StationName">
+            <summary>
+            Name of the station at which this event occurred.
+            </summary>
+        </member>
+        <member name="P:Observatory.Framework.Files.Journal.DockingTimeout.StationName">
             <summary>
             Name of the station at which this event occurred.
             </summary>
@@ -1264,6 +1421,21 @@
         <member name="T:Observatory.Framework.Files.FCMaterialsFile">
             <summary>
             Elite Dangerous fcmaterials.json file. Contains data about current fleet carrier bartender stock.
+            </summary>
+        </member>
+        <member name="P:Observatory.Framework.Files.FCMaterialsFile.MarketID">
+            <summary>
+            ID of the market at this carrier.
+            </summary>
+        </member>
+        <member name="P:Observatory.Framework.Files.FCMaterialsFile.CarrierID">
+            <summary>
+            Player facing ID of the carrier.
+            </summary>
+        </member>
+        <member name="P:Observatory.Framework.Files.FCMaterialsFile.CarrierName">
+            <summary>
+            Name of the carrier.
             </summary>
         </member>
         <member name="P:Observatory.Framework.Files.FCMaterialsFile.Items">
@@ -1433,7 +1605,7 @@
             Current allocation of power distribution (pips) between SYS, ENG, and WEP, in "half pip" increments.
             </summary>
         </member>
-        <member name="P:Observatory.Framework.Files.Status.Firegroup">
+        <member name="P:Observatory.Framework.Files.Status.FireGroup">
             <summary>
             Currently selected fire group.
             </summary>
@@ -1640,6 +1812,12 @@
              Do not implement both this method and <see cref="M:Observatory.Framework.Interfaces.IObservatoryPlugin.UpdateAvailable(System.String@)"/>.
              </summary>
              <returns>A <see cref="T:Observatory.Framework.PluginUpdateStatus"/> instance describing the status of the plugin update.</returns>
+        </member>
+        <member name="P:Observatory.Framework.Interfaces.IObservatoryPlugin.SettingsControl">
+            <summary>
+            (Optional) Eto.Forms.Control to be used in the Observatory settings window.
+            If omitted a control is generated automatically from the plugin Settings object.
+            </summary>
         </member>
         <member name="T:Observatory.Framework.Interfaces.IObservatoryWorker">
             <summary>

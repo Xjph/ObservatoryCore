@@ -14,5 +14,6 @@ namespace Observatory.Framework.Files.ParameterTypes
         [JsonConverter(typeof(IntBoolConverter))]
         public bool LessIsGood { get; init; }
         public string ValueStr { get; init; }
+        public string ValueStr_Localised { get; init; }
     }
 }

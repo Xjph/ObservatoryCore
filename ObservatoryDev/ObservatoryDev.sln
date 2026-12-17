@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio Version 17
-VisualStudioVersion = 17.3.32922.545
+# Visual Studio Version 18
+VisualStudioVersion = 18.12.12412.261
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ObservatoryBotanist", "..\ObservatoryBotanist\ObservatoryBotanist.csproj", "{498F7360-D443-4D64-895C-9EAB5570D019}"
 EndProject
@@ -18,6 +18,8 @@ EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
+		LinuxDebug|Any CPU = LinuxDebug|Any CPU
+		LinuxRelease|Any CPU = LinuxRelease|Any CPU
 		Portable|Any CPU = Portable|Any CPU
 		Proton|Any CPU = Proton|Any CPU
 		Release|Any CPU = Release|Any CPU
@@ -25,6 +27,10 @@ Global
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
 		{498F7360-D443-4D64-895C-9EAB5570D019}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{498F7360-D443-4D64-895C-9EAB5570D019}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{498F7360-D443-4D64-895C-9EAB5570D019}.LinuxDebug|Any CPU.ActiveCfg = Debug|Any CPU
+		{498F7360-D443-4D64-895C-9EAB5570D019}.LinuxDebug|Any CPU.Build.0 = Debug|Any CPU
+		{498F7360-D443-4D64-895C-9EAB5570D019}.LinuxRelease|Any CPU.ActiveCfg = LinuxRelease|Any CPU
+		{498F7360-D443-4D64-895C-9EAB5570D019}.LinuxRelease|Any CPU.Build.0 = LinuxRelease|Any CPU
 		{498F7360-D443-4D64-895C-9EAB5570D019}.Portable|Any CPU.ActiveCfg = Portable|Any CPU
 		{498F7360-D443-4D64-895C-9EAB5570D019}.Portable|Any CPU.Build.0 = Portable|Any CPU
 		{498F7360-D443-4D64-895C-9EAB5570D019}.Proton|Any CPU.ActiveCfg = Proton|Any CPU
@@ -33,14 +39,22 @@ Global
 		{498F7360-D443-4D64-895C-9EAB5570D019}.Release|Any CPU.Build.0 = Release|Any CPU
 		{0E1C4F16-858E-4E53-948A-77D81A8F3395}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{0E1C4F16-858E-4E53-948A-77D81A8F3395}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0E1C4F16-858E-4E53-948A-77D81A8F3395}.LinuxDebug|Any CPU.ActiveCfg = LinuxDebug|Any CPU
+		{0E1C4F16-858E-4E53-948A-77D81A8F3395}.LinuxDebug|Any CPU.Build.0 = LinuxDebug|Any CPU
+		{0E1C4F16-858E-4E53-948A-77D81A8F3395}.LinuxRelease|Any CPU.ActiveCfg = LinuxRelease|Any CPU
+		{0E1C4F16-858E-4E53-948A-77D81A8F3395}.LinuxRelease|Any CPU.Build.0 = LinuxRelease|Any CPU
 		{0E1C4F16-858E-4E53-948A-77D81A8F3395}.Portable|Any CPU.ActiveCfg = Portable|Any CPU
 		{0E1C4F16-858E-4E53-948A-77D81A8F3395}.Portable|Any CPU.Build.0 = Portable|Any CPU
-		{0E1C4F16-858E-4E53-948A-77D81A8F3395}.Proton|Any CPU.ActiveCfg = Proton|Any CPU
-		{0E1C4F16-858E-4E53-948A-77D81A8F3395}.Proton|Any CPU.Build.0 = Proton|Any CPU
+		{0E1C4F16-858E-4E53-948A-77D81A8F3395}.Proton|Any CPU.ActiveCfg = LinuxRelease|Any CPU
+		{0E1C4F16-858E-4E53-948A-77D81A8F3395}.Proton|Any CPU.Build.0 = LinuxRelease|Any CPU
 		{0E1C4F16-858E-4E53-948A-77D81A8F3395}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{0E1C4F16-858E-4E53-948A-77D81A8F3395}.Release|Any CPU.Build.0 = Release|Any CPU
 		{E0FCF2A2-BF56-4F4D-836B-92A0E8269192}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{E0FCF2A2-BF56-4F4D-836B-92A0E8269192}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E0FCF2A2-BF56-4F4D-836B-92A0E8269192}.LinuxDebug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E0FCF2A2-BF56-4F4D-836B-92A0E8269192}.LinuxDebug|Any CPU.Build.0 = Debug|Any CPU
+		{E0FCF2A2-BF56-4F4D-836B-92A0E8269192}.LinuxRelease|Any CPU.ActiveCfg = LinuxRelease|Any CPU
+		{E0FCF2A2-BF56-4F4D-836B-92A0E8269192}.LinuxRelease|Any CPU.Build.0 = LinuxRelease|Any CPU
 		{E0FCF2A2-BF56-4F4D-836B-92A0E8269192}.Portable|Any CPU.ActiveCfg = Portable|Any CPU
 		{E0FCF2A2-BF56-4F4D-836B-92A0E8269192}.Portable|Any CPU.Build.0 = Portable|Any CPU
 		{E0FCF2A2-BF56-4F4D-836B-92A0E8269192}.Proton|Any CPU.ActiveCfg = Proton|Any CPU
@@ -49,6 +63,10 @@ Global
 		{E0FCF2A2-BF56-4F4D-836B-92A0E8269192}.Release|Any CPU.Build.0 = Release|Any CPU
 		{27ABA3B7-AB3C-465F-BA40-4F06BD803811}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{27ABA3B7-AB3C-465F-BA40-4F06BD803811}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{27ABA3B7-AB3C-465F-BA40-4F06BD803811}.LinuxDebug|Any CPU.ActiveCfg = Release|Any CPU
+		{27ABA3B7-AB3C-465F-BA40-4F06BD803811}.LinuxDebug|Any CPU.Build.0 = Release|Any CPU
+		{27ABA3B7-AB3C-465F-BA40-4F06BD803811}.LinuxRelease|Any CPU.ActiveCfg = LinuxRelease|Any CPU
+		{27ABA3B7-AB3C-465F-BA40-4F06BD803811}.LinuxRelease|Any CPU.Build.0 = LinuxRelease|Any CPU
 		{27ABA3B7-AB3C-465F-BA40-4F06BD803811}.Portable|Any CPU.ActiveCfg = Portable|Any CPU
 		{27ABA3B7-AB3C-465F-BA40-4F06BD803811}.Portable|Any CPU.Build.0 = Portable|Any CPU
 		{27ABA3B7-AB3C-465F-BA40-4F06BD803811}.Proton|Any CPU.ActiveCfg = Proton|Any CPU
@@ -57,6 +75,10 @@ Global
 		{27ABA3B7-AB3C-465F-BA40-4F06BD803811}.Release|Any CPU.Build.0 = Release|Any CPU
 		{36E1CE1C-F64E-4D7F-9AEE-4991CA8F0115}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{36E1CE1C-F64E-4D7F-9AEE-4991CA8F0115}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{36E1CE1C-F64E-4D7F-9AEE-4991CA8F0115}.LinuxDebug|Any CPU.ActiveCfg = Debug|Any CPU
+		{36E1CE1C-F64E-4D7F-9AEE-4991CA8F0115}.LinuxDebug|Any CPU.Build.0 = Debug|Any CPU
+		{36E1CE1C-F64E-4D7F-9AEE-4991CA8F0115}.LinuxRelease|Any CPU.ActiveCfg = LinuxRelease|Any CPU
+		{36E1CE1C-F64E-4D7F-9AEE-4991CA8F0115}.LinuxRelease|Any CPU.Build.0 = LinuxRelease|Any CPU
 		{36E1CE1C-F64E-4D7F-9AEE-4991CA8F0115}.Portable|Any CPU.ActiveCfg = Debug|Any CPU
 		{36E1CE1C-F64E-4D7F-9AEE-4991CA8F0115}.Portable|Any CPU.Build.0 = Debug|Any CPU
 		{36E1CE1C-F64E-4D7F-9AEE-4991CA8F0115}.Proton|Any CPU.ActiveCfg = Release|Any CPU
@@ -65,6 +87,10 @@ Global
 		{36E1CE1C-F64E-4D7F-9AEE-4991CA8F0115}.Release|Any CPU.Build.0 = Release|Any CPU
 		{E71BD63B-BB73-5472-B92B-7DCE983FFE26}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{E71BD63B-BB73-5472-B92B-7DCE983FFE26}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E71BD63B-BB73-5472-B92B-7DCE983FFE26}.LinuxDebug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E71BD63B-BB73-5472-B92B-7DCE983FFE26}.LinuxDebug|Any CPU.Build.0 = Debug|Any CPU
+		{E71BD63B-BB73-5472-B92B-7DCE983FFE26}.LinuxRelease|Any CPU.ActiveCfg = LinuxRelease|Any CPU
+		{E71BD63B-BB73-5472-B92B-7DCE983FFE26}.LinuxRelease|Any CPU.Build.0 = LinuxRelease|Any CPU
 		{E71BD63B-BB73-5472-B92B-7DCE983FFE26}.Portable|Any CPU.ActiveCfg = Portable|Any CPU
 		{E71BD63B-BB73-5472-B92B-7DCE983FFE26}.Portable|Any CPU.Build.0 = Portable|Any CPU
 		{E71BD63B-BB73-5472-B92B-7DCE983FFE26}.Proton|Any CPU.ActiveCfg = Proton|Any CPU

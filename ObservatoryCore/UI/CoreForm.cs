@@ -1,16 +1,25 @@
-﻿using System.Diagnostics;
-using System.Runtime.InteropServices;
-using System.Text.Json;
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
+using System.Speech.Synthesis;
+using System.Text;
+using Eto.Drawing;
+using Eto.Forms;
 using Observatory.Framework;
 using Observatory.Framework.Interfaces;
 using Observatory.PluginManagement;
 using Observatory.Utils;
+#if !LINUX
+using Eto.Wpf;
+using Observatory.UI.LegacyHelpers;
+#endif
 
 namespace Observatory.UI
 {
     public partial class CoreForm : Form
     {
-        private AboutInfo _aboutCore = new AboutInfo()
+        private AboutInfo _aboutCore = new()
         {
             FullName = "Elite Observatory Core",
             ShortName = "Core",
@@ -66,564 +75,406 @@ namespace Observatory.UI
             "  William K",
         ];
 
-        private readonly ThemeManager themeManager;
+#if !LINUX
+        private ProxyWinForm? _legacyProxy;
+#endif
 
-        [DllImport("user32.dll")]
-        private static extern int SendMessage(IntPtr hWnd, Int32 wMsg, bool wParam, Int32 lParam);
-
-        private const int WM_SETREDRAW = 11;
-
-        private static void SuspendDrawing(Control control)
-        {
-            if (SendMessage(control.Handle, WM_SETREDRAW, false, 0) != 0)
-                throw new Exception("Unexpected error when suspending form draw events.");
-        }
-
-        private static void ResumeDrawing(Control control)
-        {
-            if (SendMessage(control.Handle, WM_SETREDRAW, true, 0) != 0)
-                throw new Exception("Unexpected error when resuming form draw events.");
-
-            control.Refresh();
-        }
+        private readonly Dictionary<string, TabPage> _pluginTabs = [];
+        private readonly TabControl _coreTabs;
+        private Button _monitorButton;
 
         public CoreForm()
         {
-            DoubleBuffered = true;
-            InitializeComponent();
-
-            string version =
-                System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3)
-                ?? "0";
-            Text += $" - v{version}";
-#if PROTON
-            Text += "-wine";
+            Shown += (_, _) =>
+            {
+#if !LINUX
+                _legacyProxy = new ProxyWinForm(this);
 #endif
+                PluginManager.GetInstance.ObservatoryReady();
+                if (SettingsManager.Current.StartMonitor)
+                    ToggleMonitor();
+                if (SettingsManager.Current.StartReadAll)
+                    ReadAll();
+            };
 
-            themeManager = ThemeManager.GetInstance;
-            themeManager.CurrentTheme = Properties.Core.Default.Theme;
-            themeManager.RegisterControl(this);
+            Title = BuildTitleWithVersion() + " PREVIEW";
+            MinimumSize = new Size(592, 269);
 
-            CreatePluginTabs();
-            CreatePluginList();
-            RestoreSavedTab();
-            RestoreSavedPopouts();
-            CheckUpdate();
+            var savedLocation = new Point(
+                SettingsManager.Current.MainWindowPosition.X,
+                SettingsManager.Current.MainWindowPosition.Y
+            );
 
-            LogMonitor.GetInstance.SetLastEventLabel(LastEvent);
-            LogMonitor.GetInstance.SetTotalEventLabel(TotalEvents);
-            SystemMenu.AddAlwaysOnTop(this);
-        }
+            var savedSize = new Size(
+                SettingsManager.Current.MainWindowSize.Width,
+                SettingsManager.Current.MainWindowSize.Height
+            );
 
-        protected override void WndProc(ref Message m)
-        {
-            base.WndProc(ref m);
-            SystemMenu.WndProcHandler(this, ref m);
-        }
+            var savedRect = new Rectangle(savedLocation, savedSize);
 
-        public void FocusPlugin(string pluginShortName)
-        {
-            var pluginTab = FindTabPageForPlugin(pluginShortName);
-            if (pluginTab != null)
+            foreach (var screen in Screen.Screens)
             {
-                SuspendDrawing(this);
-                CoreTabControl.SelectedTab = pluginTab;
-                ResumeDrawing(this);
-            }
-        }
-
-        private void CreatePluginList()
-        {
-            var pluginList = new PluginList(PluginManager.GetInstance.AllPlugins);
-
-            pluginList.Location = new(0, 0);
-            pluginList.Size = CoreTabPanel.Size;
-            pluginList.Anchor =
-                AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-            pluginList.AutoScroll = true;
-            ThemeManager.GetInstance.RegisterControl(pluginList);
-            CoreTabPanel.Controls.Add(pluginList);
-        }
-
-        private TabPage? FindTabPageForPlugin(string pluginShortName)
-        {
-            foreach (TabPage tab in CoreTabControl.TabPages)
-            {
-                if (tab.Text == pluginShortName)
+                if (screen.Bounds.Contains(savedRect))
                 {
-                    return tab;
+                    Location = savedLocation;
+                    Size = savedSize;
+                    break;
                 }
             }
-            return null;
-        }
 
-        private readonly Dictionary<TabPage, IObservatoryPlugin> pluginList = [];
-
-        private void ToggleMonitorButton_Click(object sender, EventArgs e)
-        {
-            if (
-                (LogMonitor.GetInstance.CurrentState & Framework.LogMonitorState.Realtime)
-                == Framework.LogMonitorState.Realtime
-            )
-            {
-                LogMonitor.GetInstance.Stop();
-                ToggleMonitorButton.Text = "Start Monitor";
-                MonitorStatus.Text = "Current Monitor Status: Stopped";
-            }
-            else
-            {
-                LogMonitor.GetInstance.Start();
-                ToggleMonitorButton.Text = "Stop Monitor";
-                MonitorStatus.Text = "Current Monitor Status: Active";
-            }
-        }
-
-        private void ReadAllButton_Click(object sender, EventArgs e)
-        {
-            var readAllDialogue = new ReadAllForm();
-            ThemeManager.GetInstance.RegisterControl(readAllDialogue);
-            readAllDialogue.StartPosition = FormStartPosition.Manual;
-            readAllDialogue.Location = Point.Add(Location, new Size(100, 100));
-            SuspendDrawing(this);
-            SuspendSorting();
-            readAllDialogue.ShowDialog();
-            ResumeSorting();
-            ResumeDrawing(this);
-        }
-
-        private Dictionary<PluginUIGrid, object>? PluginComparer;
-
-        private void SuspendSorting()
-        {
-            PluginComparer = [];
-            foreach (TabPage tab in CoreTabControl.TabPages)
-            {
-                foreach (var control in tab.Controls)
-                {
-                    if (control?.GetType() == typeof(PluginUIGrid))
-                    {
-                        var listView = (PluginUIGrid)control;
-                        if (listView.ListViewItemSorter != null)
-                            PluginComparer.Add(listView, listView.ListViewItemSorter);
-                        listView.ListViewItemSorter = null;
-                    }
-                }
-            }
-        }
-
-        private void ResumeSorting()
-        {
-            if (PluginComparer?.Count != 0)
-                foreach (var panel in PluginComparer!.Keys)
-                {
-                    panel.ListViewItemSorter = (IObservatoryComparer)PluginComparer[panel];
-                }
-            PluginComparer?.Clear();
-        }
-
-        private void CheckUpdate()
-        {
+            // Can't just gate this on Eto.Platform.Instance.IsGtk as
+            // *some* Gtk versions support the icon, but not all.
             try
             {
-                string releasesResponse;
+                // Preferable because it stores multiple pre-scaled sizes.
+                Icon = Icon.FromResource("Observatory.Assets.EOCIcon-Presized.ico");
+            }
+            catch
+            {
+                Icon = Icon.FromResource("Observatory.Assets.EOCIcon128.png");
+            }
 
-                var request = new HttpRequestMessage
+            _coreTabs = BuildCoreTabs();
+
+            Content = new StackLayout
+            {
+                Padding = 5,
+                Items =
                 {
-                    Method = HttpMethod.Get,
-                    RequestUri = new Uri(
-                        "https://api.github.com/repos/xjph/ObservatoryCore/releases"
-                    ),
-                    Headers = { { "User-Agent", "Xjph/ObservatoryCore" } },
-                };
+                    new StackLayoutItem(_coreTabs, HorizontalAlignment.Stretch, true),
+                    new StackLayoutItem(BuildBottomButtons(), HorizontalAlignment.Stretch),
+                },
+            };
 
-                releasesResponse = Utils
-                    .HttpClient.SendRequest(request)
-                    .Content.ReadAsStringAsync()
-                    .Result;
+            Closing += OnClosing;
+        }
 
-                if (!string.IsNullOrEmpty(releasesResponse))
-                {
-                    var releases = System
-                        .Text.Json.JsonDocument.Parse(releasesResponse)
-                        .RootElement.EnumerateArray();
+        public void FocusPlugin(string pluginName)
+        {
+            // TODO: Focus the tab or popout for the named plugin
+        }
 
-                    Version? latestVersion = null;
-                    string latestVersionUrl = string.Empty;
+        private TabControl BuildCoreTabs()
+        {
+            var coreTabs = new TabControl { TabPosition = DockPosition.Top };
+            var coreStack = new DynamicLayout() { Padding = 0 };
+            var coreFooter = new CoreFooter();
+            var plugins = PluginManager.GetInstance.AllPlugins;
 
-                    foreach (var release in releases)
+            coreStack.Add(new PluginList(plugins), true, true);
+            coreStack.Add(coreFooter, true, false);
+            coreTabs.Pages.Add(new TabPage() { Text = "Core", Content = coreStack });
+
+            foreach (var plugin in plugins)
+            {
+                var tab = BuildPluginTab(plugin);
+                if (tab == null)
+                    continue;
+
+                coreTabs.Pages.Add(tab);
+            }
+
+            HookTabRightClick(coreTabs);
+
+            return coreTabs;
+        }
+
+        private TabPage? BuildPluginTab(IObservatoryPlugin plugin)
+        {
+            var tab = new TabPage() { Text = plugin.ShortName };
+
+            switch (plugin.PluginUI.PluginUIType)
+            {
+                case Framework.PluginUI.UIType.Panel:
+#if LINUX
+                    tab.Content = new Label
                     {
-                        var tag = release.GetProperty("tag_name").ToString();
-                        var verstrings = tag[1..].Split('.');
-                        var ver = verstrings
-                            .Select(verString =>
-                            {
-                                _ = int.TryParse(verString, out int ver);
-                                return ver;
-                            })
-                            .ToArray();
-                        if (ver.Length == 3 || ver.Length == 4)
-                        {
-                            Version githubVersion = new(
-                                ver[0],
-                                ver[1],
-                                ver[2],
-                                ver.Length == 3 ? 0 : ver[3]
-                            );
-                            if (latestVersion == null || githubVersion > latestVersion)
-                            {
-                                latestVersion = githubVersion;
-                                latestVersionUrl = release.GetProperty("html_url").ToString();
-                            }
-                        }
-                    }
-
+                        Text = $"{plugin.Name} does not offer a Linux-compatible UI.",
+                    };
+#else
                     if (
-                        latestVersion
-                        > System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version
+                        OperatingSystem.IsWindows()
+                        && plugin.PluginUI.UI is System.Windows.Forms.Control control
                     )
                     {
-                        UpdateLink.Visible = true;
-                        UpdateLink.Enabled = true;
-                        UpdateLink.LinkClicked += (_, _) =>
-                        {
-                            OpenURL(latestVersionUrl);
-                        };
+                        ThemeManager.GetInstance.RegisterControl(control);
+                        control.Dock = System.Windows.Forms.DockStyle.Fill;
+                        tab.Content = control.ToEto();
                     }
-                }
+#endif
+                    break;
+                case Framework.PluginUI.UIType.Basic:
+                    tab.Content = new PluginUIGrid(plugin);
+                    plugin.PluginUI.UI = tab.Content;
+                    break;
+                case Framework.PluginUI.UIType.None:
+                    return null;
             }
-            catch
+
+            _pluginTabs.Add(plugin.Name, tab);
+
+            return tab;
+        }
+
+        [MemberNotNull(nameof(_monitorButton))]
+        private StackLayout BuildBottomButtons()
+        {
+            _monitorButton = BuildMonitorButton();
+            return new StackLayout
             {
-                // log?
-            }
-        }
-
-        private void AboutCore_Click(object sender, EventArgs e)
-        {
-            FormsManager.OpenAboutForm(_aboutCore);
-        }
-
-        private static void OpenURL(string url)
-        {
-            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-        }
-
-        private void ExportButton_Click(object sender, EventArgs e)
-        {
-            // Find currently selected item for export
-            if (
-                CoreTabControl.SelectedTab != null
-                && pluginList.ContainsKey(CoreTabControl.SelectedTab)
-            )
-            {
-                var selectedItem = pluginList[CoreTabControl.SelectedTab];
-                PluginExport(selectedItem);
-            }
-        }
-
-        private void ClearButton_Click(object sender, EventArgs e)
-        {
-            if (
-                CoreTabControl.SelectedTab != null
-                && pluginList.ContainsKey(CoreTabControl.SelectedTab)
-            )
-            {
-                var selectedItem = pluginList[CoreTabControl.SelectedTab];
-                PluginClear(selectedItem);
-            }
-        }
-
-        private void CoreForm_Shown(object sender, EventArgs e)
-        {
-            // Async task to allow UI draw to finish before doing work.
-            Task.Run(() =>
-            {
-                Thread.Sleep(500);
-                PluginManager.GetInstance.ObservatoryReady();
-
-                if (Properties.Core.Default.StartReadAll)
-                    Invoke(() => ReadAllButton_Click(ReadAllButton, EventArgs.Empty));
-
-                if (Properties.Core.Default.StartMonitor)
-                    Invoke(() => ToggleMonitorButton_Click(ToggleMonitorButton, EventArgs.Empty));
-            });
-        }
-
-        private void CoreForm_FormClosing(object sender, FormClosingEventArgs e)
-        {
-            // Save location
-            Properties.Core.Default.MainWindowPosition = Location;
-            Properties.Core.Default.MainWindowSize = Size;
-            SettingsManager.Save();
-
-            // Create new collection to iterate while modifying OpenForms
-            var openWindows = Application.OpenForms.Cast<Form>().ToList();
-
-            List<string> openPopouts = [];
-
-            // Call close event of popouts so locations get saved
-            foreach (Form window in openWindows)
-            {
-                if (window != this)
+                Orientation = Orientation.Horizontal,
+                Padding = 5,
+                Spacing = 5,
+                Items =
                 {
-                    if (window is PopoutForm)
-                    {
-                        openPopouts.Add(window.Text);
-                    }
-                    window.Close();
-                }
-            }
-
-            Properties.Core.Default.OpenPopouts = JsonSerializer.Serialize(openPopouts);
-            SettingsManager.Save();
+                    new(BuildAboutButton(), HorizontalAlignment.Left),
+                    new(new Panel(), HorizontalAlignment.Stretch, true),
+                    new(BuildExportButton(), HorizontalAlignment.Right),
+                    new(BuildClearButton(), HorizontalAlignment.Right),
+                    new(_monitorButton, HorizontalAlignment.Right),
+                    new(BuildReadAllButton(), HorizontalAlignment.Right),
+                },
+            };
         }
 
-        private void CoreForm_Load(object sender, EventArgs e)
+        private IObservatoryPlugin? GetCurrentTabPlugin()
         {
-            var savedLocation = Properties.Core.Default.MainWindowPosition;
-            var savedSize = Properties.Core.Default.MainWindowSize;
-
-            // Ensure we're on screen
-            bool onscreen = false;
-            // Shrink the bounds slightly to allow window to touch edges.
-            var formBounds = new Rectangle(
-                savedLocation.X + 20,
-                savedLocation.Y + 20,
-                // Should never be this small, preventing edge case exception
-                Math.Max(savedSize.Width - 40, 1),
-                Math.Max(savedSize.Height - 40, 1)
+            var currentPluginName = _pluginTabs
+                .FirstOrDefault(kvp => kvp.Value == _coreTabs.SelectedPage)
+                .Key;
+            var currentPlugin = PluginManager.GetInstance.AllPlugins.FirstOrDefault(p =>
+                p.Name == currentPluginName
             );
-            foreach (var screen in Screen.AllScreens)
-            {
-                onscreen = onscreen || screen.WorkingArea.Contains(formBounds);
-            }
-
-            if (onscreen)
-            {
-                Location = savedLocation;
-                Size = savedSize;
-            }
+            return currentPlugin;
         }
 
-        private void RestoreSavedTab()
+        private Button BuildAboutButton()
         {
-            List<string> tabOrder;
-            try
-            {
-                if (string.IsNullOrWhiteSpace(Properties.Core.Default.TabOrder))
-                    tabOrder = [];
-                else
-                    tabOrder =
-                        JsonSerializer.Deserialize<List<string>>(Properties.Core.Default.TabOrder)
-                        ?? [];
-            }
-            catch
-            {
-                tabOrder = [];
-            }
-
-            int currentIndex = 0;
-
-            foreach (var tabName in tabOrder)
-            {
-                var tab = FindTabPageForPlugin(tabName);
-                if (tab != null && CoreTabControl.TabPages.Count > currentIndex)
-                {
-                    CoreTabControl.SwapTabs(tab, CoreTabControl.TabPages[currentIndex]);
-                    currentIndex++;
-                }
-            }
-
-            CoreTabControl.SelectedIndex =
-                Properties.Core.Default.LastTabIndex < CoreTabControl.TabPages.Count
-                    ? Properties.Core.Default.LastTabIndex
-                    : 0;
-            CoreTabControl_SelectedIndexChanged(CoreTabControl, EventArgs.Empty);
-        }
-
-        private void RestoreSavedPopouts()
-        {
-            try
-            {
-                var openPopouts = Properties.Core.Default.OpenPopouts;
-                List<string>? popoutsToRestore = JsonSerializer.Deserialize<List<string>>(
-                    openPopouts
-                );
-                List<IObservatoryWorker> plugins = PluginManager.GetInstance.AllUIPlugins;
-
-                foreach (var name in popoutsToRestore ?? [])
-                {
-                    var pluginTabKV = pluginList.Where(p => p.Value.Name == name).FirstOrDefault();
-                    if (pluginTabKV.Key != null)
-                    {
-                        FormsManager.OpenPluginPopoutForm(pluginTabKV.Value, pluginTabKV.Key);
-                    }
-                }
-            }
-            catch
-            {
-                // do nothing
-            }
-        }
-
-        private void CoreTabControl_SelectedIndexChanged(object sender, EventArgs e)
-        {
-            var selectedTab = CoreTabControl.SelectedTab;
-            if (selectedTab != null)
-            {
-                pluginList.TryGetValue(selectedTab, out var plugin);
-
-                // Named bools for clarity
-                bool notCoreTab = selectedTab != CoreTabPage;
-                bool hasExportMethod = notCoreTab && HasCustomExport(plugin);
-                bool isBasicUI =
-                    notCoreTab && plugin?.PluginUI.PluginUIType == Framework.PluginUI.UIType.Basic;
-
-                bool canExport = isBasicUI || hasExportMethod;
-                bool canClear = isBasicUI;
-                ExportButton.Enabled = canExport;
-                ClearButton.Enabled = canClear;
-                Properties.Core.Default.LastTabIndex = CoreTabControl.SelectedIndex;
-                SettingsManager.Save();
-            }
+            var aboutButton = new Button { Text = "About" };
+            aboutButton.Click += (_, _) => FormsManager.OpenAboutForm(_aboutCore);
+            return aboutButton;
         }
 
         private static bool HasCustomExport(IObservatoryPlugin? plugin) =>
             ((Delegate)plugin.ExportContent).Method
             != typeof(IObservatoryPlugin).GetMethod("ExportContent");
 
-        private void CoreForm_ResizeBegin(object sender, EventArgs e)
+        private Button BuildExportButton()
         {
-            SuspendLayout();
-        }
+            var exportButton = new Button { Text = "Export" };
 
-        private void CoreForm_ResizeEnd(object sender, EventArgs e)
-        {
-            ResumeLayout();
-        }
-
-        #region Plugins
-
-        private void CreatePluginTabs()
-        {
-            var uiPlugins = PluginManager.GetInstance.AllUIPlugins;
-            string colSize = Properties.Core.Default.ColumnSizing;
-            List<ColumnSizing>? columnSizing = null;
-            if (!string.IsNullOrWhiteSpace(colSize))
+            exportButton.Click += (_, _) =>
             {
-                try
+                var currentPlugin = GetCurrentTabPlugin();
+                if (currentPlugin != null)
                 {
-                    columnSizing = JsonSerializer.Deserialize<List<ColumnSizing>>(colSize);
-                }
-                catch
-                {
-                    // Failed deserialization means bad value, blow it away.
-                    Properties.Core.Default.ColumnSizing = string.Empty;
-                    SettingsManager.Save();
-                }
-            }
-
-            PluginHelper.CreatePluginTabs(
-                CoreTabControl,
-                uiPlugins,
-                pluginList,
-                columnSizing ?? []
-            );
-        }
-
-        private static void PluginExport(IObservatoryPlugin plugin)
-        {
-            if (plugin != null)
-            {
-                // Custom export method handled inside ExportCSV
-                if (Properties.Core.Default.ExportFormat == 0 || HasCustomExport(plugin))
-                    ExportHandler.ExportCSV(plugin);
-                else
-                    ExportHandler.ExportXlsx(plugin);
-            }
-        }
-
-        private void PluginClear(IObservatoryPlugin plugin)
-        {
-            if (plugin != null && plugin.PluginUI.PluginUIType == PluginUI.UIType.Basic)
-            {
-                plugin.PluginUI.DataGrid.Clear();
-            }
-        }
-
-        private void CoreTabControl_MouseClick(object sender, MouseEventArgs e)
-        {
-            if (e.Button == MouseButtons.Right)
-            {
-                // Note there are pluginList.Count + 1 tabs, including Core tab -- which we can handle here.
-                // And since we're not accessing PluginList (a dictionary) by index, this is safe to do.
-                for (int i = 0; i <= pluginList.Count; i++)
-                {
-                    if (CoreTabControl.GetTabRect(i).Contains(e.Location))
+                    if (SettingsManager.Current.ExportFormat == 0 || HasCustomExport(currentPlugin))
                     {
-                        var pluginPanel = CoreTabControl.TabPages[i];
-                        // The core tab may not be at index 0 and is not contained in the plugin list.
-                        if (pluginList.ContainsKey(pluginPanel))
-                        {
-                            var clickedPlugin = pluginList[pluginPanel];
-
-                            PluginContextMenu pluginContextMenu = new(clickedPlugin, pluginPanel);
-                            pluginContextMenu.Show((Control)sender, e.Location);
-                        }
-                        else
-                        {
-                            // Assume the core tab for the moment.
-                            CoreContextMenu coreContextMenu = new(
-                                _aboutCore,
-                                OpenCoreSettings,
-                                OpenPluginsFolder
-                            );
-                            coreContextMenu.Show((Control)sender, e.Location);
-                        }
+                        ExportHandler.ExportCustomOrCSV(currentPlugin);
+                    }
+                    else
+                    {
+                        ExportHandler.ExportXlsx(currentPlugin);
                     }
                 }
-            }
-        }
-        #endregion
-
-        private CoreSettings? _coreSettings;
-
-        internal void OpenCoreSettings()
-        {
-            if (_coreSettings == null || _coreSettings.IsDisposed)
-            {
-                _coreSettings = new();
-                ThemeManager.GetInstance.RegisterControl(_coreSettings);
-            }
-
-            _coreSettings.Show();
-            _coreSettings.Activate();
-        }
-
-        internal void OpenPluginsFolder()
-        {
-            var pluginDir = Application.StartupPath + "plugins";
-
-            if (!Directory.Exists(pluginDir))
-            {
-                Directory.CreateDirectory(pluginDir);
-            }
-
-            var fileExplorerInfo = new ProcessStartInfo()
-            {
-                FileName = pluginDir,
-                UseShellExecute = true,
             };
-            Process.Start(fileExplorerInfo);
+
+            return exportButton;
         }
 
-        private void SettingsButton_Click(object sender, EventArgs e)
+        private Button BuildClearButton()
         {
-            OpenCoreSettings();
+            var clearButton = new Button { Text = "Clear" };
+            clearButton.Click += (_, _) =>
+            {
+                var currentPlugin = GetCurrentTabPlugin();
+                if (
+                    currentPlugin != null
+                    && currentPlugin.PluginUI.PluginUIType == Framework.PluginUI.UIType.Basic
+                )
+                {
+                    currentPlugin.PluginUI.DataGrid.Clear();
+                }
+            };
+            return clearButton;
         }
 
-        private void PluginFolderButton_Click(object sender, EventArgs e)
+        private Button BuildMonitorButton()
         {
-            OpenPluginsFolder();
+            var monitorButton = new Button { Text = "Start Monitor" };
+            monitorButton.Click += ToggleMonitor;
+            return monitorButton;
+        }
+
+        private Button BuildReadAllButton()
+        {
+            var readAllButton = new Button { Text = "Read All" };
+            readAllButton.Click += ReadAll;
+            return readAllButton;
+        }
+
+        private void ToggleMonitor(object? sender = null, EventArgs? e = null)
+        {
+            var logMonitor = LogMonitor.GetInstance;
+            if (
+                (logMonitor.CurrentState & Framework.LogMonitorState.Realtime)
+                == Framework.LogMonitorState.Realtime
+            )
+            {
+                logMonitor.Stop();
+                _monitorButton.Text = "Start Monitor";
+            }
+            else
+            {
+                logMonitor.Start();
+                _monitorButton.Text = "Stop Monitor";
+            }
+        }
+
+        private void ReadAll(object? sender = null, EventArgs? e = null)
+        {
+            var readAllProgress = new ReadAllProgress();
+            readAllProgress.Location = new Point(
+                Location.X + (Size.Width - readAllProgress.Size.Width) / 2,
+                Location.Y + (Size.Height - readAllProgress.Size.Height) / 2
+            );
+
+            var pluginGrids = _coreTabs
+                .Pages.Where(tab => tab.Content is PluginUIGrid)
+                .Select(tab => (PluginUIGrid)tab.Content);
+
+            foreach (var pluginGrid in pluginGrids)
+                pluginGrid.SuspendSorting();
+
+            readAllProgress.ShowModal();
+
+            foreach (var pluginGrid in pluginGrids)
+                pluginGrid.ResumeSorting();
+        }
+
+        private static string BuildTitleWithVersion()
+        {
+            string version = System
+                .Reflection.Assembly.GetExecutingAssembly()
+                .GetName()
+                .Version?.ToString(3)
+                ?? "0";
+            StringBuilder title = new($"Observatory Core - v{version}");
+
+#if LINUX
+            title.Append("gtk");
+#endif
+#if DEBUG
+            title.Append(" (Debug)");
+#endif
+
+            return title.ToString();
+        }
+
+        private void HookTabRightClick(TabControl tabControl)
+        {
+            var native = tabControl.ControlObject;
+
+#if LINUX
+            if (native is Gtk.Notebook nb)
+            {
+                nb.ButtonPressEvent += (o, args) =>
+                {
+                    if (args.Event.Button != 3)
+                        return;
+                    for (int i = 0; i < nb.NPages; i++)
+                    {
+                        var label = nb.GetTabLabel(nb.GetNthPage(i));
+                        if (label == null)
+                            continue;
+                        label.TranslateCoordinates(nb, 0, 0, out int x, out int y);
+                        var a = label.Allocation;
+                        if (
+                            args.Event.X >= x
+                            && args.Event.X < x + a.Width
+                            && args.Event.Y >= y
+                            && args.Event.Y < y + a.Height
+                        )
+                        {
+                            var plugin = PluginManager.GetInstance.AllPlugins.FirstOrDefault(p =>
+                                p.ShortName
+                                == (
+                                    (label as Gtk.Box)
+                                        ?.Children.OfType<Gtk.Label>()
+                                        .FirstOrDefault()
+                                )?.LabelProp
+                            );
+
+                            // Shouldn't be possible, but just in case.
+                            if (plugin == null)
+                                return;
+
+                            var contextMenu = new PluginContextMenu(
+                                plugin,
+                                _pluginTabs[plugin.ShortName]
+                            );
+
+                            if (contextMenu.ControlObject is Gtk.Menu menu)
+                            {
+                                menu.AttachToWidget(nb, null);
+                                menu.ShowAll();
+                                menu.PopupAtPointer(args.Event);
+                            }
+                            else
+                                contextMenu.Show(
+                                    tabControl,
+                                    new((float)args.Event.X, (float)args.Event.Y)
+                                );
+
+                            args.RetVal = true;
+                            return;
+                        }
+                    }
+                };
+            }
+#else
+            if (native is System.Windows.Controls.TabControl wpfTabControl)
+            {
+                wpfTabControl.PreviewMouseRightButtonUp += (sender, e) =>
+                {
+                    var source = e.OriginalSource as System.Windows.DependencyObject;
+                    while (source != null && source is not System.Windows.Controls.TabItem)
+                    {
+                        source = System.Windows.Media.VisualTreeHelper.GetParent(source);
+                    }
+                    if (source is System.Windows.Controls.TabItem tabItem)
+                    {
+                        var pluginName = (tabItem.Header as System.Windows.Controls.StackPanel)
+                            ?.Children.OfType<System.Windows.Controls.TextBlock>()
+                            .FirstOrDefault()
+                            ?.Text;
+                        var plugin = PluginManager.GetInstance.AllPlugins.FirstOrDefault(p =>
+                            p.ShortName == pluginName
+                        );
+                        if (plugin != null)
+                        {
+                            var mousePosition = e.GetPosition(wpfTabControl);
+                            var contextMenu = new PluginContextMenu(
+                                plugin,
+                                _pluginTabs[plugin.Name]
+                            );
+                            contextMenu.Show(
+                                tabControl,
+                                new((float)mousePosition.X, (float)mousePosition.Y)
+                            );
+                            e.Handled = true;
+                        }
+                    }
+                };
+            }
+#endif
+        }
+
+        private void OnClosing(object? sender, EventArgs e)
+        {
+            SettingsManager.Current.MainWindowSize = new(Width, Height);
+            SettingsManager.Current.MainWindowPosition = new(Location.X, Location.Y);
+            SettingsManager.Save();
         }
     }
 }

@@ -2,8 +2,8 @@
 {
     public class LandingPads
     {
-        int Small { get; init; }
-        int Medium { get; init; }
-        int Large { get; init; }
+        public int Small { get; init; }
+        public int Medium { get; init; }
+        public int Large { get; init; }
     }
 }

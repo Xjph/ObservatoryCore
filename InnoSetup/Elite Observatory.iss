@@ -5,14 +5,14 @@
 #define MyAppPublisher "Jonathan Miller"
 #define MyAppURL "https://github.com/xjph/ObservatoryCore"
 #define MyAppExeName "ObservatoryCore.exe"
-#define MyAppVersion GetVersionNumbersString('..\ObservatoryCore\bin\Release\net8.0-windows7.0\publish\framework-dependent\ObservatoryCore.exe')
+#define MyAppVersion GetVersionNumbersString('..\ObservatoryCore\bin\Release\net10.0\publish\framework-dependent\ObservatoryCore.exe')
 
 [Setup]
 ; NOTE: The value of AppId uniquely identifies this application. Do not use the same AppId value in installers for other applications.
 ; (To generate a new GUID, click Tools | Generate GUID inside the IDE.)
 AppId={{025F6049-430E-45D9-833E-30F0F5D998F5}
 AppName={#MyAppName}
-AppVersion={#MyAppVersion}
+AppVersion={#MyAppVersion}-PREVIEW
 ;AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
@@ -57,11 +57,11 @@ Name: "Plugins\Communicator"; Description: "Communicator: Plugin for monitoring 
 Name: "{app}\plugins"; Permissions: users-modify
 
 [Files]
-Source: "..\ObservatoryCore\bin\Release\net8.0-windows7.0\publish\framework-dependent\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\ObservatoryCore\bin\Release\net8.0-windows7.0\publish\framework-dependent\*"; Excludes: "\plugins\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\ObservatoryCore\bin\Release\net8.0-windows7.0\plugins\ObservatoryExplorer.eop"; DestDir: "{app}\plugins"; Components: Plugins\Explorer
-Source: "..\ObservatoryCore\bin\Release\net8.0-windows7.0\plugins\ObservatoryBotanist.eop"; DestDir: "{app}\plugins"; Components: Plugins\Botanist
-Source: "..\ObservatoryCore\bin\Release\net8.0-windows7.0\plugins\ObservatoryCommunicator.eop"; DestDir: "{app}\plugins"; Components: Plugins\Communicator
+Source: "..\ObservatoryCore\bin\Release\net10.0\publish\framework-dependent\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\ObservatoryCore\bin\Release\net10.0\publish\framework-dependent\*"; Excludes: "\plugins\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\ObservatoryCore\bin\Release\net10.0\plugins\ObservatoryExplorer.eop"; DestDir: "{app}\plugins"; Components: Plugins\Explorer
+Source: "..\ObservatoryCore\bin\Release\net10.0\plugins\ObservatoryBotanist.eop"; DestDir: "{app}\plugins"; Components: Plugins\Botanist
+Source: "..\ObservatoryCore\bin\Release\net10.0\plugins\ObservatoryCommunicator.eop"; DestDir: "{app}\plugins"; Components: Plugins\Communicator
 Source: ".\netcorecheck.exe"; Flags: dontcopy noencryption
 
 [Icons]
@@ -317,14 +317,13 @@ begin
   Dependency_List[DependencyCount] := Dependency;
 end;
 
-procedure Dependency_AddDotNet80Desktop;
+procedure Dependency_AddDotNet100Desktop;
 begin
-  // https://dotnet.microsoft.com/download/dotnet/5.0
-  if not Dependency_IsNetCoreInstalled('-n Microsoft.WindowsDesktop.App -v 8.0.5') then begin
-    Dependency_Add('windowsdesktop-runtime-8.0.5-win-' + Dependency_ArchSuffix + '.exe',
+  if not Dependency_IsNetCoreInstalled('-n Microsoft.WindowsDesktop.App -v 10.0.16') then begin
+    Dependency_Add('windowsdesktop-runtime-10.0.16-win-' + Dependency_ArchSuffix + '.exe',
       '/lcid ' + IntToStr(GetUILanguage) + ' /passive /norestart',
-      '.NET Desktop Runtime 8.0.5' + Dependency_ArchTitle,
-      Dependency_String('https://download.visualstudio.microsoft.com/download/pr/44a63708-94fa-4edf-81a9-50612e4ef82f/1c9f61bc16d3bec6217337951898dbd3/windowsdesktop-runtime-8.0.5-win-x86.exe', 'https://download.visualstudio.microsoft.com/download/pr/0ff148e7-bbf6-48ed-bdb6-367f4c8ea14f/bd35d787171a1f0de7da6b57cc900ef5/windowsdesktop-runtime-8.0.5-win-x64.exe'),
+      '.NET Desktop Runtime 10.0.16' + Dependency_ArchTitle,
+      Dependency_String('https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/10.0.16/windowsdesktop-runtime-10.0.16-win-x86.exe', 'https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/10.0.16/windowsdesktop-runtime-10.0.16-win-x64.exe'),
       '', False, False);
   end;
 end;
@@ -332,7 +331,7 @@ end;
 function InitializeSetup: Boolean;
 begin
   // add the dependencies you need
-  Dependency_AddDotNet80Desktop;
+  Dependency_AddDotNet100Desktop;
   // ...
   Result := true;
 end;

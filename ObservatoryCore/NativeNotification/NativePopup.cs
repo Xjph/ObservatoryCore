@@ -1,5 +1,9 @@
-﻿using Observatory.Framework;
-using Observatory.UI;
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using Eto.Forms;
+using Observatory.Framework;
+using Observatory.UI.Notification;
 
 namespace Observatory.NativeNotification
 {
@@ -15,22 +19,38 @@ namespace Observatory.NativeNotification
         public Guid InvokeNativeNotification(NotificationArgs notificationArgs)
         {
             var notificationGuid = notificationArgs.Guid ?? Guid.NewGuid();
-            Application
-                .OpenForms[0]
-                ?.Invoke(() =>
+            Application.Instance.InvokeAsync(() =>
+            {
+                var notification = new NotificationForm(
+                    notificationGuid,
+                    notificationArgs.Title,
+                    notificationArgs.Detail
+                );
+                notification.Closed += NotifyWindow_Closed;
+                foreach (var notificationForm in notifications)
                 {
-                    var notification = new NotificationForm(notificationGuid, notificationArgs);
+                    notificationForm.Value.AdjustOffset(true);
+                }
+                notifications.Add(notificationGuid, notification);
+                notification.Show();
+            });
+            // TODO - Reimplement for Eto.Forms
+            //Application
+            //    .OpenForms[0]
+            //    ?.Invoke(() =>
+            //    {
+            //        var notification = new NotificationForm(notificationGuid, notificationArgs);
 
-                    notification.FormClosed += NotifyWindow_Closed;
+            //        notification.FormClosed += NotifyWindow_Closed;
 
-                    foreach (var notificationForm in notifications)
-                    {
-                        notificationForm.Value.AdjustOffset(true);
-                    }
+            //        foreach (var notificationForm in notifications)
+            //        {
+            //            notificationForm.Value.AdjustOffset(true);
+            //        }
 
-                    notifications.Add(notificationGuid, notification);
-                    notification.Show();
-                });
+            //        notifications.Add(notificationGuid, notification);
+            //        notification.Show();
+            //    });
 
             return notificationGuid;
         }
@@ -67,8 +87,7 @@ namespace Observatory.NativeNotification
 
         public void UpdateNotification(NotificationArgs notificationArgs)
         {
-            var guid =
-                notificationArgs.Guid
+            var guid = notificationArgs.Guid
                 ?? throw new ArgumentNullException(
                     nameof(notificationArgs),
                     "Cannot update notification without Guid."

@@ -90,10 +90,11 @@ namespace Observatory.Explorer
         public bool EnableCustomCriteria { get; set; }
 
         [SettingDisplayName("Custom Criteria File")]
+        [SettingFileFilter("Lua Files (*.lua)|*.lua|All Files (*.*)|*.*")]
         [System.Text.Json.Serialization.JsonIgnore]
         public System.IO.FileInfo CustomCriteria
         {
-            get => new System.IO.FileInfo(CustomCriteriaFile);
+            get => new(CustomCriteriaFile);
             set => CustomCriteriaFile = value.FullName;
         }
 

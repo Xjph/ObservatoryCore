@@ -176,6 +176,7 @@ namespace Observatory.Framework.Files.ParameterTypes
         Null,
         Planet,
         Star,
+        Ring,
         UnrecognisedValue,
     }
 
@@ -427,6 +428,7 @@ namespace Observatory.Framework.Files.ParameterTypes
         FrontlineSolutions = 1L << 40,
         RegisteringColonisation = 1L << 41,
         ColonisationContribution = 1L << 42,
+        Refinery = 1L << 43,
     }
 
     [JsonStringEnumMemberConverterOptions(deserializationFailureFallbackValue: UnrecognisedValue)]

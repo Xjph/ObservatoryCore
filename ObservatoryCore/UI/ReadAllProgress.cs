@@ -1,9 +1,13 @@
-﻿using System.Text;
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Eto.Drawing;
+using Eto.Forms;
 using Observatory.Utils;
 
 namespace Observatory.UI
 {
-    public partial class ReadAllForm : Form
+    public partial class ReadAllProgress : Dialog
     {
         private CancellationTokenSource ReadAllCancel;
 
@@ -34,33 +38,63 @@ namespace Observatory.UI
             0x2E,
         };
 
-        public ReadAllForm()
+        public ReadAllProgress()
         {
-            InitializeComponent();
-
             if (new Random().Next(20) == 0)
-                Text = Encoding.UTF8.GetString(eggBytes);
+            {
+                Title = System.Text.Encoding.UTF8.GetString(eggBytes);
+            }
+            else
+            {
+                Title = "Read All In Progress...";
+            }
 
-            var ReadAllJournals = LogMonitor.GetInstance.ReadAllGenerator(out int fileCount);
+            Size = new Size(400, 120);
+            Resizable = false;
+            Closeable = false;
+            ShowInTaskbar = false;
+            WindowStyle = WindowStyle.Utility;
+
+            var progressLabel = new Label();
+            var progressBar = new ProgressBar();
+
+            var cancelButton = new Button { Text = "Cancel" };
+            cancelButton.Click += CancelReadAll;
+
+            Content = new StackLayout
+            {
+                Padding = 5,
+                Spacing = 5,
+                Items =
+                {
+                    new StackLayoutItem(progressLabel, HorizontalAlignment.Stretch),
+                    new StackLayoutItem(progressBar, HorizontalAlignment.Stretch),
+                    new StackLayoutItem(cancelButton, HorizontalAlignment.Right),
+                },
+            };
+
+            var readAll = LogMonitor.GetInstance.ReadAllGenerator(out int fileCount);
             int progressCount = 0;
             ReadAllCancel = new CancellationTokenSource();
-            HandleCreated += (_, _) =>
+            Shown += (_, _) =>
+            {
                 Task.Run(() =>
                 {
-                    foreach (var journal in ReadAllJournals(ReadAllCancel))
+                    foreach (var journal in readAll(ReadAllCancel))
                     {
                         progressCount++;
-                        Invoke(() =>
+                        Application.Instance.Invoke(() =>
                         {
-                            JournalLabel.Text = journal.ToString();
-                            ReadAllProgress.Value = (progressCount * 100) / fileCount;
+                            progressLabel.Text = journal.ToString();
+                            progressBar.Value = (int)(progressCount * 100.0 / fileCount);
                         });
                     }
-                    Invoke(() => Close());
+                    Application.Instance.Invoke(Close);
                 });
+            };
         }
 
-        private void CancelButton_Click(object sender, EventArgs e)
+        private void CancelReadAll(object? o, EventArgs? e)
         {
             ReadAllCancel.Cancel();
         }

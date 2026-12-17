@@ -1,57 +1,68 @@
-﻿using System.Diagnostics;
-using Observatory.Framework;
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using Eto.Forms;
 using Observatory.Framework.Interfaces;
 using Observatory.PluginManagement;
 
 namespace Observatory.UI
 {
-    internal class PluginContextMenu : ContextMenuStrip
+    internal class PluginContextMenu : ContextMenu
     {
-        internal PluginContextMenu(IObservatoryPlugin plugin, TabPage? pluginTab = null)
+        public PluginContextMenu(IObservatoryPlugin plugin, TabPage tabPage)
         {
-            ToolStripMenuItem popout = new() { Text = $"Popout {plugin.ShortName}" };
-            ToolStripMenuItem settings = new() { Text = $"{plugin.ShortName} Settings" };
-            ToolStripMenuItem about = new() { Text = $"About {plugin.ShortName}" };
-            ToolStripMenuItem folder = new() { Text = $"Open {plugin.ShortName} Data Folder" };
-
-            if (pluginTab != null)
+            ButtonMenuItem settings = new() { Text = $"{plugin.ShortName} Settings" };
+            settings.Click += (_, _) =>
             {
-                Items.Add(popout);
-            }
-            Items.Add(settings);
-            Items.Add(about);
-            Items.Add(folder);
+                var mainSettings = Settings.MainSettings.GetMainSettingsWindow();
+                mainSettings.Show();
+                mainSettings.ShowPluginSettings(plugin);
+            };
 
-            ItemClicked += (o, e) =>
+            ButtonMenuItem about = new() { Text = $"About {plugin.ShortName}" };
+            about.Click += (_, _) => {
+                // TODO: Implement about click action
+            };
+
+            ButtonMenuItem folder = new() { Text = $"Open {plugin.ShortName} Data Folder" };
+            folder.Click += (_, _) =>
             {
-                if (e.ClickedItem == popout)
+                var storageDir = PluginManager.GetInstance.Core.GetStorageFolderForPlugin(plugin);
+                if (!string.IsNullOrWhiteSpace(storageDir) && Directory.Exists(storageDir))
                 {
-                    FormsManager.OpenPluginPopoutForm(plugin, pluginTab);
-                }
-                if (e.ClickedItem == settings)
-                {
-                    FormsManager.OpenPluginSettingsForm(plugin);
-                }
-                if (e.ClickedItem == about)
-                {
-                    FormsManager.OpenAboutForm(plugin.AboutInfo);
-                }
-                if (e.ClickedItem == folder)
-                {
-                    var storageDir = PluginManager.GetInstance.Core.GetStorageFolderForPlugin(
-                        plugin
-                    );
-                    if (!string.IsNullOrWhiteSpace(storageDir) && Directory.Exists(storageDir))
-                    {
-                        var fileExplorerInfo = new ProcessStartInfo()
+                    System.Diagnostics.Process.Start(
+                        new System.Diagnostics.ProcessStartInfo
                         {
                             FileName = storageDir,
                             UseShellExecute = true,
-                        };
-                        Process.Start(fileExplorerInfo);
-                    }
+                            Verb = "open",
+                        }
+                    );
                 }
             };
+
+            ButtonMenuItem popout = new() { Text = $"Popout {plugin.ShortName}" };
+            popout.Click += (_, _) =>
+            {
+                var openForm = FormsManager.GetFormByTitle(plugin.Name);
+                if (openForm == null)
+                {
+                    var popoutForm = new PopoutForm(tabPage, plugin);
+                    popoutForm.Show();
+                }
+                else
+                {
+                    openForm.BringToFront();
+                    openForm.Focus();
+                }
+            };
+
+            Items.Add(popout);
+
+            Items.Add(settings);
+            Items.Add(about);
+            Items.Add(folder);
         }
     }
 }

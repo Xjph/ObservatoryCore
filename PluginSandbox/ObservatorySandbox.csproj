@@ -1,10 +1,10 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <SignAssembly>false</SignAssembly>
     <AssemblyOriginatorKeyFile>ObservatoryKey.snk</AssemblyOriginatorKeyFile>
-    <Configurations>Debug;Release;Portable;Proton</Configurations>
+    <Configurations>Debug;Release;Portable;Proton;LinuxRelease;LinuxDebug</Configurations>
   </PropertyGroup>
 
   <PropertyGroup>
@@ -22,7 +22,7 @@
   <Target Name="PostBuild" AfterTargets="PostBuildEvent">
     <Exec
       Condition=" '$(OS)' == 'Windows_NT' "
-      Command="xcopy &quot;$(TargetDir)\*&quot; &quot;$(ProjectDir)..\ObservatoryCore\$(OutDir)..\net8.0-windows7.0\plugins\ObservatorySandbox\&quot; /y /s /exclude:$(ProjectDir)..\xcopyExclude"
+      Command="xcopy &quot;$(TargetDir)\*&quot; &quot;$(ProjectDir)..\ObservatoryCore\$(OutDir)..\net10.0\plugins\ObservatorySandbox\&quot; /y /s /exclude:$(ProjectDir)..\xcopyExclude"
     />
   </Target>
 </Project>

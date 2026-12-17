@@ -1,98 +1,90 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Eto.Forms/2.13.0">
+  <!--
+    Set the BuildPlatform property to the Eto platform you wish to build for.
+    The default is the platform you are building on.
+    Valid values: Wpf, Windows, Mac64, MacOS, Gtk, Direct2D
+  -->
   <PropertyGroup>
-    <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows7.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <UseWindowsForms>true</UseWindowsForms>
-    <ImplicitUsings>enable</ImplicitUsings>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>ObservatoryCore</AssemblyName>
     <RootNamespace>Observatory</RootNamespace>
-    <Configurations>Debug;Release;Portable;Proton</Configurations>
+    <AssemblyTitle>Observatory</AssemblyTitle>
+    <StartupObject>Observatory.ObservatoryCore</StartupObject>
+    <GenerateResourceUsePreserializedResources>true</GenerateResourceUsePreserializedResources>
+    <Configurations>Debug;Release;LinuxRelease;Portable;LinuxDebug</Configurations>
+    <OutDir>bin\$(Configuration)\$(TargetFramework)\</OutDir>
+    <Nullable>enable</Nullable>
+    <ApplicationIcon>Assets\EOCIcon-Presized.ico</ApplicationIcon>
   </PropertyGroup>
+
   <PropertyGroup>
     <ProjectName>Elite Observatory Core</ProjectName>
-    <VersionSuffix>1.5.2.$([System.DateTime]::UtcNow.ToString("yy"))$([System.DateTime]::UtcNow.DayOfYear.ToString().PadLeft(3, '0'))</VersionSuffix>
+    <VersionSuffix>2.0.0.$([System.DateTime]::UtcNow.ToString("yy"))$([System.DateTime]::UtcNow.DayOfYear.ToString().PadLeft(3, '0'))</VersionSuffix>
     <AssemblyVersion Condition=" '$(VersionSuffix)' == '' ">0.0.0.1</AssemblyVersion>
     <AssemblyVersion Condition=" '$(VersionSuffix)' != '' ">$(VersionSuffix)</AssemblyVersion>
     <Version Condition=" '$(VersionSuffix)' == '' ">0.0.1.0</Version>
     <Version Condition=" '$(VersionSuffix)' != '' ">$(VersionSuffix)</Version>
-    <ApplicationIcon>Assets\EOCIcon-Presized.ico</ApplicationIcon>
     <StartupObject>Observatory.ObservatoryCore</StartupObject>
     <SignAssembly>False</SignAssembly>
   </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)'=='LinuxRelease'">
+    <DefineConstants>$(DefineConstants);LINUX</DefineConstants>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)'=='LinuxDebug'">
+    <DefineConstants>$(DefineConstants);LINUX;DEBUG</DefineConstants>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(BuildPlatform)'=='Gtk'">
+    <DefineConstants>$(DefineConstants);LINUX</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
-    <PackageReference Include="NAudio" Version="2.2.1" />
-    <PackageReference Include="System.Speech" Version="8.0.0" />
+    <None Remove="Assets\EOCIcon-Presized.ico" />
+    <None Remove="Assets\EOCIcon128.png" />
+    <None Remove="Assets\ObservatoryNotification0.wav" />
+    <None Remove="Assets\ObservatoryNotification1.wav" />
+    <None Remove="Assets\ObservatoryNotification2.wav" />
+    <None Remove="Assets\ObservatoryNotification3.wav" />
+    <None Remove="Assets\ObservatoryNotification4.wav" />
+    <None Remove="Assets\ObservatoryNotification5.wav" />
   </ItemGroup>
+
   <ItemGroup>
-    <Compile Update="Assets\Resources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>Resources.resx</DependentUpon>
-    </Compile>
-    <Compile Update="Properties\Core.Designer.cs">
-      <DesignTimeSharedInput>True</DesignTimeSharedInput>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>Core.settings</DependentUpon>
-    </Compile>
-    <Compile Update="Properties\Resources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>Resources.resx</DependentUpon>
-    </Compile>
+    <PackageReference Include="SoundFlow" Version="1.4.2" />
+    <PackageReference Include="System.Configuration.ConfigurationManager" Version="11.0.1" />
+    <PackageReference Include="System.Reflection.MetadataLoadContext" Version="11.0.1" />
+    <PackageReference Include="System.Resources.Extensions" Version="11.0.1" />
+    <PackageReference Include="System.Speech" Version="11.0.1" />
   </ItemGroup>
+
   <ItemGroup>
-    <EmbeddedResource Update="Assets\Resources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>Resources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
-    <EmbeddedResource Update="Properties\Resources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>Resources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
+    <PackageReference Update="Eto.Forms" Version="2.13.0" />
   </ItemGroup>
+
   <ItemGroup>
-    <None Update="Properties\Core.settings">
-      <Generator>SettingsSingleFileGenerator</Generator>
-      <LastGenOutput>Core.Designer.cs</LastGenOutput>
-    </None>
+    <PackageReference Update="Eto.Platform.Wpf" Version="2.13.0" />
   </ItemGroup>
+
   <ItemGroup>
     <Folder Include="Resources\" />
   </ItemGroup>
+
   <ItemGroup>
-    <ProjectReference Include="..\ObservatoryFramework\ObservatoryFramework.csproj" />
+    <Reference Include="ObservatoryFramework">
+      <HintPath>..\ObservatoryFramework\bin\Release\net10.0\ObservatoryFramework.dll</HintPath>
+    </Reference>
   </ItemGroup>
-  <Target Name="PreBuild" BeforeTargets="PreBuildEvent">
-    <Exec
-      Condition=" '$(OS)' == 'Windows_NT'"
-      Command="if not exist &quot;$(ProjectDir)..\ObservatoryFramework\bin\Release\net6.0\ObservatoryFramework.dll&quot; dotnet build &quot;$(ProjectDir)..\ObservatoryFramework\ObservatoryFramework.csproj&quot; -c Release"
-    />
-  </Target>
-  <Target
-    Name="Husky"
-    AfterTargets="Restore"
-    Condition="'$(HUSKY)' != 0"
-    Inputs="..\.config\dotnet-tools.json"
-    Outputs="..\.husky\_\install.stamp"
-  >
-    <Exec
-      Command="dotnet tool restore"
-      StandardOutputImportance="Low"
-      StandardErrorImportance="High"
-    />
-    <Exec
-      Command="dotnet husky install"
-      StandardOutputImportance="Low"
-      StandardErrorImportance="High"
-      WorkingDirectory=".."
-    />
-    <Touch
-      Files="..\.husky\_\install.stamp"
-      AlwaysCreate="true"
-      Condition="Exists('..\.husky\_')"
-    />
-    <ItemGroup>
-      <FileWrites Include="..\.husky\_\install.stamp" />
-    </ItemGroup>
-  </Target>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\EOCIcon-Presized.ico" />
+    <EmbeddedResource Include="Assets\EOCIcon128.png" />
+    <EmbeddedResource Include="Assets\ObservatoryNotification0.wav" />
+    <EmbeddedResource Include="Assets\ObservatoryNotification1.wav" />
+    <EmbeddedResource Include="Assets\ObservatoryNotification2.wav" />
+    <EmbeddedResource Include="Assets\ObservatoryNotification3.wav" />
+    <EmbeddedResource Include="Assets\ObservatoryNotification4.wav" />
+    <EmbeddedResource Include="Assets\ObservatoryNotification5.wav" />
+  </ItemGroup>
 </Project>

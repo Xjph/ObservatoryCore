@@ -1,8 +1,10 @@
-﻿using System.Diagnostics;
-using System.Runtime.InteropServices;
+﻿using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
 using System.Speech.Synthesis;
 using System.Xml;
-using Observatory.Assets;
 using Observatory.Framework;
 using Observatory.Utils;
 
@@ -11,12 +13,10 @@ namespace Observatory.NativeNotification
     internal class NativeVoice
     {
         private readonly Queue<NotificationArgs> notificationEvents;
-        private readonly AudioHandler audioHandler;
 
-        public NativeVoice(AudioHandler audiohandler)
+        public NativeVoice()
         {
             notificationEvents = new();
-            audioHandler = audiohandler;
         }
 
         public void AudioHandlerEnqueue(NotificationArgs eventArgs)
@@ -25,34 +25,47 @@ namespace Observatory.NativeNotification
             {
                 string filename;
 
-#if !PROTON
-                if (Properties.Core.Default.ChimeEnabled)
+#if !PROTON && !LINUX
+                if (SettingsManager.Current.ChimeEnabled)
 #endif
                 {
+                    var assembly = Assembly.GetExecutingAssembly();
                     filename = Path.GetTempPath() + "ObsCore_" + Guid.NewGuid().ToString() + ".wav";
-                    using UnmanagedMemoryStream ms = Properties.Core.Default.ChimeSelected switch
+                    using Stream? ms = SettingsManager.Current.ChimeSelected switch
                     {
-                        1 => Resources.ObservatoryNotification1,
-                        2 => Resources.ObservatoryNotification2,
-                        3 => Resources.ObservatoryNotification3,
-                        4 => Resources.ObservatoryNotification4,
-                        5 => Resources.ObservatoryNotification5,
-                        _ => Resources.ObservatoryNotification0,
-                    };
+                        1 => assembly.GetManifestResourceStream(
+                            "Observatory.Assets.ObservatoryNotification1.wav"
+                        ),
+                        2 => assembly.GetManifestResourceStream(
+                            "Observatory.Assets.ObservatoryNotification2.wav"
+                        ),
+                        3 => assembly.GetManifestResourceStream(
+                            "Observatory.Assets.ObservatoryNotification3.wav"
+                        ),
+                        4 => assembly.GetManifestResourceStream(
+                            "Observatory.Assets.ObservatoryNotification4.wav"
+                        ),
+                        5 => assembly.GetManifestResourceStream(
+                            "Observatory.Assets.ObservatoryNotification5.wav"
+                        ),
+                        _ => assembly.GetManifestResourceStream(
+                            "Observatory.Assets.ObservatoryNotification0.wav"
+                        ),
+                    } ?? throw new Exception("Failed to load chime resource stream.");
                     byte[] wavData = new byte[ms.Length];
-                    ms.Read(wavData, 0, wavData.Length);
+                    ms.ReadExactly(wavData);
                     ms.Close();
                     File.WriteAllBytes(filename, wavData);
                 }
-#if !PROTON
+#if !PROTON && !LINUX
                 else
                 {
-                    string voice = Properties.Core.Default.VoiceSelected;
+                    string voice = SettingsManager.Current.VoiceSelected;
 
                     var speech = new SpeechSynthesizer()
                     {
-                        Volume = Properties.Core.Default.VoiceVolume,
-                        Rate = Properties.Core.Default.VoiceRate,
+                        Volume = SettingsManager.Current.VoiceVolume,
+                        Rate = SettingsManager.Current.VoiceRate,
                     };
                     speech.InjectOneCoreVoices();
                     speech.SelectVoice(voice);
@@ -60,7 +73,7 @@ namespace Observatory.NativeNotification
                     speech.SetOutputToWaveFile(filename);
                     var notification = eventArgs;
 
-                    if (!audioHandler.HasMatching(notification))
+                    if (!AudioHandler.GetInstance.HasMatching(notification))
                     {
                         if (notification.TitleSsml?.Length > 0)
                         {
@@ -85,7 +98,11 @@ namespace Observatory.NativeNotification
                     speech.Dispose();
                 }
 #endif
-                audioHandler.EnqueueAndPlay(filename, new() { DeleteAfterPlay = true }, eventArgs);
+                AudioHandler.GetInstance.EnqueueAndPlay(
+                    filename,
+                    new() { DeleteAfterPlay = true },
+                    eventArgs
+                );
             }
             catch (Exception ex)
             {
@@ -105,10 +122,7 @@ namespace Observatory.NativeNotification
             var voiceNode = ssmlDoc.SelectSingleNode("/ssml:speak/ssml:voice", ssmlNs);
 
             var voiceNameNode = voiceNode?.Attributes?.GetNamedItem("name");
-            if (voiceNameNode != null)
-            {
-                voiceNameNode.Value = voiceName;
-            }
+            voiceNameNode?.Value = voiceName;
 
             return ssmlDoc.OuterXml;
         }

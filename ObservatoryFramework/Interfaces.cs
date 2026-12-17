@@ -154,6 +154,15 @@ namespace Observatory.Framework.Interfaces
         {
             return new();
         }
+
+        /// <summary>
+        /// (Optional) Eto.Forms.Control to be used in the Observatory settings window.
+        /// If omitted a control is generated automatically from the plugin Settings object.
+        /// </summary>
+        public object SettingsControl
+        {
+            get => null;
+        }
     }
 
     /// <summary>

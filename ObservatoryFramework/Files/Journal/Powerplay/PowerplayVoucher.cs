@@ -2,8 +2,9 @@
 
 namespace Observatory.Framework.Files.Journal
 {
-    public class PowerplayVoucher : PowerplayJoin
+    public class PowerplayVoucher : JournalBase
     {
+        public string Power { get; init; }
         public ImmutableList<string> Systems { get; init; }
     }
 }

@@ -1,16 +1,22 @@
-﻿using System.IO.Compression;
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
 using System.Text;
 using System.Xml.Linq;
+using Eto.Forms;
 using Observatory.Framework;
 using Observatory.Framework.Interfaces;
+using Observatory.UI;
 
 namespace Observatory.Utils
 {
     public static class ExportHandler
     {
-        public static void ExportCSV(IObservatoryPlugin plugin)
+        public static void ExportCustomOrCSV(IObservatoryPlugin plugin)
         {
-            // TODO: Allow custom
+            // TODO: Allow custom delimiter
             string delimiter = "\t";
 
             string filetype = "csv";
@@ -20,23 +26,33 @@ namespace Observatory.Utils
                 if (plugin.PluginUI.PluginUIType == PluginUI.UIType.Basic)
                 {
                     StringBuilder exportString = new();
-                    Panel pluginUI = (Panel)plugin.PluginUI.UI;
-                    ListView pluginGrid = (ListView)pluginUI.Controls[0];
+                    PluginUIGrid pluginGrid = (PluginUIGrid)plugin.PluginUI.UI;
 
-                    foreach (ColumnHeader column in pluginGrid.Columns)
+                    foreach (var column in pluginGrid.Columns)
                     {
-                        exportString.Append(column.Text + delimiter);
+                        exportString.Append(column.HeaderText + delimiter);
                     }
                     exportString.AppendLine();
 
-                    foreach (ListViewItem row in pluginGrid.Items)
+                    var templateObject = pluginGrid.DataStore.FirstOrDefault(i => i != null);
+                    var props = templateObject?.GetType().GetProperties() ?? [];
+                    foreach (var row in pluginGrid.DataStore)
                     {
-                        foreach (ListViewItem.ListViewSubItem item in row.SubItems)
-                        {
-                            exportString.Append(item.Text + delimiter);
-                        }
+                        if (row is IDictionary<string, object> exp)
+                            foreach (
+                                var key in exp.Keys.Where(k => k != "ObservatoryListViewGroupID")
+                            )
+                            {
+                                exportString.Append(exp[key].ToString() + delimiter);
+                            }
+                        else
+                            foreach (var prop in props)
+                            {
+                                exportString.Append(prop.GetValue(row)?.ToString() + delimiter);
+                            }
                         exportString.AppendLine();
                     }
+
                     fileContent = Encoding.UTF8.GetBytes(exportString.ToString());
                 }
                 else
@@ -49,19 +65,21 @@ namespace Observatory.Utils
                     return;
                 }
             }
+
             SaveFileDialog saveAs = new()
             {
                 Title = plugin.Name + " Export",
-                Filter =
+                CurrentFilter =
                     filetype == "csv"
                         ? "Tab-separated values (*.csv)|*.csv"
                         : $"Plugin-specified file type (*.{filetype})|*.{filetype}",
-                DefaultExt = filetype,
-                InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                Directory = new(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)),
                 FileName = $"Export-{plugin.ShortName}-{DateTime.Now:yyyy-MM-ddTHHmm}.{filetype}",
             };
-            var result = saveAs.ShowDialog();
-            if (result == DialogResult.OK)
+
+            var result = saveAs.ShowDialog(Application.Instance.MainForm);
+
+            if (result == DialogResult.Ok)
             {
                 File.WriteAllBytes(saveAs.FileName, fileContent);
             }
@@ -74,19 +92,18 @@ namespace Observatory.Utils
                 XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
                 var sheet = new XElement(ns + "worksheet");
                 var sheetData = new XElement(ns + "sheetData");
-                Panel pluginUI = (Panel)plugin.PluginUI.UI;
-                ListView pluginGrid = (ListView)pluginUI.Controls[0];
+                PluginUIGrid pluginGrid = (PluginUIGrid)plugin.PluginUI.UI;
 
                 var headerElement = new XElement(ns + "row", new XAttribute("r", "1"));
                 char colChar = 'A';
-                foreach (ColumnHeader column in pluginGrid.Columns)
+                foreach (var column in pluginGrid.Columns)
                 {
                     headerElement.Add(
                         new XElement(
                             ns + "c",
                             new XAttribute("r", colChar + "1"),
                             new XAttribute("t", "inlineStr"),
-                            new XElement(ns + "is", new XElement(ns + "t", column.Text))
+                            new XElement(ns + "is", new XElement(ns + "t", column.HeaderText))
                         )
                     );
                     colChar++;
@@ -95,21 +112,27 @@ namespace Observatory.Utils
 
                 int rownum = 2;
 
-                foreach (ListViewItem row in pluginGrid.Items)
+                var templateObject = pluginGrid.DataStore.FirstOrDefault(i => i != null);
+                var props = templateObject?.GetType().GetProperties() ?? [];
+
+                foreach (var row in pluginGrid.DataStore)
                 {
                     colChar = 'A';
                     var rowElement = new XElement(
                         ns + "row",
                         new XAttribute("r", rownum.ToString())
                     );
-                    foreach (ListViewItem.ListViewSubItem item in row.SubItems)
+                    foreach (var prop in props)
                     {
                         rowElement.Add(
                             new XElement(
                                 ns + "c",
                                 new XAttribute("r", colChar + rownum.ToString()),
                                 new XAttribute("t", "inlineStr"),
-                                new XElement(ns + "is", new XElement(ns + "t", item.Text))
+                                new XElement(
+                                    ns + "is",
+                                    new XElement(ns + "t", prop.GetValue(row)?.ToString())
+                                )
                             )
                         );
 
@@ -123,15 +146,14 @@ namespace Observatory.Utils
                 SaveFileDialog saveAs = new()
                 {
                     Title = plugin.Name + " Export",
-                    Filter = "Office Open XML Spreadsheet (*.xlsx)|*.xlsx",
-                    DefaultExt = "xlsx",
-                    InitialDirectory = Environment.GetFolderPath(
-                        Environment.SpecialFolder.MyDocuments
+                    CurrentFilter = "Office Open XML Spreadsheet (*.xlsx)|*.xlsx",
+                    Directory = new(
+                        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
                     ),
                     FileName = $"Export-{plugin.ShortName}-{DateTime.Now:yyyy-MM-ddTHHmm}.xlsx",
                 };
-                var result = saveAs.ShowDialog();
-                if (result == DialogResult.OK)
+                var result = saveAs.ShowDialog(Application.Instance.MainForm);
+                if (result == DialogResult.Ok)
                 {
                     var tempPath =
                         Path.GetTempPath()

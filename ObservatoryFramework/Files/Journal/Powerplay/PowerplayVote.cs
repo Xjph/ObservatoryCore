@@ -2,8 +2,9 @@
 
 namespace Observatory.Framework.Files.Journal
 {
-    public class PowerplayVote : PowerplayJoin
+    public class PowerplayVote : JournalBase
     {
+        public string Power { get; init; }
         public int Votes { get; init; }
 
         [JsonPropertyName("")]

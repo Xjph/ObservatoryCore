@@ -59,10 +59,10 @@ namespace Observatory.Framework.Files.Journal
         public string Body { get; init; }
         public int BodyID { get; init; }
         public string BodyType { get; init; }
-        public ImmutableList<DetailedFaction> Factions { get; init; }
+        public ImmutableList<SystemFaction> Factions { get; init; }
 
-        [JsonConverter(typeof(LegacyFactionConverter<DetailedFaction>))]
-        public DetailedFaction SystemFaction { get; init; }
+        [JsonConverter(typeof(LegacyFactionConverter<SystemFaction>))]
+        public SystemFaction SystemFaction { get; init; }
         public ImmutableList<Conflict> Conflicts { get; init; }
         public ImmutableList<string> Powers { get; init; }
         public string PowerplayState { get; init; }

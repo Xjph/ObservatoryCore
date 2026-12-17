@@ -1,5 +1,12 @@
-﻿using System.Diagnostics;
+﻿using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Dynamic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Threading.Tasks;
+using Eto.Forms;
 using Observatory.Framework;
 using Observatory.Framework.Files;
 using Observatory.Framework.Interfaces;
@@ -7,6 +14,9 @@ using Observatory.Framework.ParameterTypes;
 using Observatory.NativeNotification;
 using Observatory.UI;
 using Observatory.Utils;
+#if !LINUX
+using Observatory.UI.LegacyHelpers;
+#endif
 
 namespace Observatory.PluginManagement
 {
@@ -18,7 +28,7 @@ namespace Observatory.PluginManagement
 
         internal PluginCore()
         {
-            NativeVoice = new(AudioHandler);
+            NativeVoice = new();
         }
 
         public string Version =>
@@ -77,7 +87,7 @@ namespace Observatory.PluginManagement
                 // Now trigger native handlers, if not overridden.
                 if (
                     (notificationArgs.Rendering & NotificationRendering.NativeVisual) != 0
-                    && Properties.Core.Default.NativeNotify
+                    && SettingsManager.Current.NativeNotify
                     && !PluginManager.GetInstance.HasPopupOverrideNotifiers
                 )
                 {
@@ -86,7 +96,7 @@ namespace Observatory.PluginManagement
 
                 if (
                     (notificationArgs.Rendering & NotificationRendering.NativeVocal) != 0
-                    && Properties.Core.Default.VoiceNotify
+                    && SettingsManager.Current.VoiceNotify
                     && !PluginManager.GetInstance.HasAudioOverrideNotifiers
                 )
                 {
@@ -125,7 +135,7 @@ namespace Observatory.PluginManagement
                     NativePopup.UpdateNotification(notificationArgs);
 
                 if (
-                    Properties.Core.Default.VoiceNotify
+                    SettingsManager.Current.VoiceNotify
                     && (notificationArgs.Rendering & NotificationRendering.NativeVocal) != 0
                 )
                 {
@@ -143,7 +153,7 @@ namespace Observatory.PluginManagement
         /// <param name="item"></param>
         public void AddGridItem(IObservatoryWorker worker, object item)
         {
-            worker.PluginUI.DataGrid.Add(item);
+            Application.Instance.Invoke(() => worker.PluginUI.DataGrid.Add(item));
         }
 
         public void AddGridItems(
@@ -153,28 +163,30 @@ namespace Observatory.PluginManagement
         )
         {
             BeginBulkUpdate(worker);
-            if (grouped)
+            Application.Instance.Invoke(() =>
             {
-                var groupId = Guid.NewGuid();
-                foreach (var item in items)
+                if (grouped)
                 {
-                    dynamic groupedItem = new ExpandoObject();
-                    var interimDict = (IDictionary<string, object?>)groupedItem;
+                    var groupId = Guid.NewGuid();
+                    foreach (var item in items)
+                    {
+                        dynamic groupedItem = new ExpandoObject();
+                        var interimDict = (IDictionary<string, object?>)groupedItem;
 
-                    foreach (var property in item.GetType().GetProperties())
-                        interimDict.Add(property.Name, property.GetValue(item));
+                        foreach (var property in item.GetType().GetProperties())
+                            interimDict.Add(property.Name, property.GetValue(item));
 
-                    groupedItem.ObservatoryListViewGroupID = groupId;
+                        groupedItem.ObservatoryListViewGroupID = groupId;
 
-                    worker.PluginUI.DataGrid.Add(groupedItem);
+                        worker.PluginUI.DataGrid.Add(groupedItem);
+                    }
                 }
-            }
-            else
-                foreach (var item in items)
-                {
-                    worker.PluginUI.DataGrid.Add(item);
-                }
-
+                else
+                    foreach (var item in items)
+                    {
+                        worker.PluginUI.DataGrid.Add(item);
+                    }
+            });
             EndBulkUpdate(worker);
         }
 
@@ -182,23 +194,26 @@ namespace Observatory.PluginManagement
         {
             BeginBulkUpdate(worker);
 
-            worker.PluginUI.DataGrid.Clear();
-            foreach (var item in items)
+            Application.Instance.Invoke(() =>
             {
-                worker.PluginUI.DataGrid.Add(item);
-            }
+                worker.PluginUI.DataGrid.Clear();
+                foreach (var item in items)
+                {
+                    worker.PluginUI.DataGrid.Add(item);
+                }
+            });
 
             EndBulkUpdate(worker);
         }
 
         public void ClearGrid(IObservatoryWorker worker, object templateItem)
         {
-            worker.PluginUI.DataGrid.Clear();
+            Application.Instance.Invoke(() => worker.PluginUI.DataGrid.Clear());
         }
 
         public void ExecuteOnUIThread(Action action)
         {
-            FormsManager.FindCoreForm()?.Invoke(action);
+            Application.Instance.AsyncInvoke(action);
         }
 
         public System.Net.Http.HttpClient HttpClient
@@ -216,12 +231,12 @@ namespace Observatory.PluginManagement
             get => LogMonitorStateChangedEventArgs.IsBatchRead(LogMonitor.GetInstance.CurrentState);
         }
 
-        public event EventHandler<NotificationArgs>? Notification;
-        public event EventHandler<NotificationArgs>? UpdateNotificationEvent;
-        public event EventHandler<Guid>? CancelNotificationEvent;
+        public event EventHandler<NotificationArgs> Notification;
+        public event EventHandler<NotificationArgs> UpdateNotificationEvent;
+        public event EventHandler<Guid> CancelNotificationEvent;
 
-        internal event EventHandler<LegacyPluginMessageArgs>? LegacyPluginMessage;
-        internal event EventHandler<PluginMessageArgs>? PluginMessage;
+        internal event EventHandler<LegacyPluginMessageArgs> LegacyPluginMessage;
+        internal event EventHandler<PluginMessageArgs> PluginMessage;
 
         public string PluginStorageFolder
         {
@@ -232,7 +247,7 @@ namespace Observatory.PluginManagement
                 var context = new StackFrame(1).GetMethod();
 
                 var pluginAssemblyName = context?.DeclaringType?.Assembly.GetName().Name!;
-                var pluginTypes = context?.DeclaringType?.Assembly.GetExportedTypes();
+                var pluginTypes = GetLoadableExportedType(context?.DeclaringType?.Assembly);
                 var pluginType = pluginTypes?.Where(t => t.GetProperty("Guid") != null);
 
                 try
@@ -261,6 +276,25 @@ namespace Observatory.PluginManagement
                 }
 
                 return GetStorageFolderForPlugin(pluginStorageKey);
+            }
+        }
+
+        private static Type[] GetLoadableExportedType(Assembly assembly)
+        {
+            try
+            {
+                return assembly.GetExportedTypes();
+            }
+            catch (Exception)
+            {
+                try
+                {
+                    return [.. assembly.GetTypes().Where(t => t.IsVisible)];
+                }
+                catch (ReflectionTypeLoadException ex)
+                {
+                    return [.. ex.Types.OfType<Type>().Where(t => t != null && t.IsVisible)];
+                }
             }
         }
 
@@ -378,29 +412,32 @@ namespace Observatory.PluginManagement
                 .Diagnostics.Process.GetCurrentProcess()
                 ?.MainModule?.FileName;
             var obsDir = new FileInfo(observatoryLocation ?? String.Empty).DirectoryName;
-            var rootdataDir =
-                $"{obsDir}{Path.DirectorySeparatorChar}data{Path.DirectorySeparatorChar}";
-            string pluginDataDir = $"{rootdataDir}{storageKey}{Path.DirectorySeparatorChar}";
+            var pluginDataDir = Path.Combine(obsDir, "PluginData", storageKey);
+            var legacyPluginDataDir = Path.Combine(obsDir, "data", storageKey);
 #else
-            var rootdataDir =
-                $"{Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)}{Path.DirectorySeparatorChar}ObservatoryCore{Path.DirectorySeparatorChar}";
-            string pluginDataDir = $"{rootdataDir}{storageKey}{Path.DirectorySeparatorChar}";
+            var pluginDataDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "ObservatoryCore",
+                "PluginData",
+                storageKey
+            );
+
+            var legacyPluginDataDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "ObservatoryCore",
+                storageKey
+            );
 #endif
-            // Return the root data directory if no plugin assembly name specified.
-            if (string.IsNullOrWhiteSpace(storageKey))
-            {
-                if (!Directory.Exists(rootdataDir) && create)
-                    Directory.CreateDirectory(rootdataDir);
 
-                return rootdataDir;
-            }
-            else
+            if (Directory.Exists(legacyPluginDataDir))
             {
-                if (!Directory.Exists(pluginDataDir) && create)
-                    Directory.CreateDirectory(pluginDataDir);
-
-                return pluginDataDir;
+                MoveDirectoryWithCleanup(legacyPluginDataDir, pluginDataDir);
             }
+
+            if (!Directory.Exists(pluginDataDir) && create)
+                Directory.CreateDirectory(pluginDataDir);
+
+            return pluginDataDir;
         }
 
         public Task PlayAudioFile(string filePath, AudioOptions? options = null) =>
@@ -440,6 +477,7 @@ namespace Observatory.PluginManagement
             PluginMessage?.Invoke(this, new PluginMessageArgs(plugin, targetId, message));
         }
 
+#if !LINUX
         public void RegisterControl(object control, Func<object, bool> applyTheme)
         {
             ThemeManager.GetInstance.RegisterControl(control, applyTheme);
@@ -454,15 +492,31 @@ namespace Observatory.PluginManagement
         {
             ThemeManager.GetInstance.UnregisterControl(control);
         }
+#else
+        public void RegisterControl(object control, Func<object, bool> applyTheme)
+        {
+            // Placeholder
+        }
 
-        public string GetCurrentThemeName() => ThemeManager.GetInstance.CurrentTheme;
+        public void RegisterControl(object control)
+        {
+            // Placeholder
+        }
 
-        public Dictionary<string, Color> GetCurrentThemeDetails() =>
-            ThemeManager.GetInstance.CurrentThemeDetails;
+        public void UnregisterControl(object control)
+        {
+            // Placeholder
+        }
+#endif
+
+        public string GetCurrentThemeName() => SettingsManager.Current.Theme;
+
+        // TODO: Refactor for Eto theming.
+        public Dictionary<string, System.Drawing.Color> GetCurrentThemeDetails() => [];
 
         public void SaveSettings(IObservatoryPlugin plugin)
         {
-            PluginManager.GetInstance.SaveSettings(plugin);
+            PluginManager.SaveSettings(plugin);
         }
 
         public void OpenSettings(IObservatoryPlugin plugin)
@@ -518,7 +572,7 @@ namespace Observatory.PluginManagement
                     message,
                     title,
                     MessageBoxButtons.OK,
-                    MessageBoxIcon.Information
+                    MessageBoxType.Information
                 );
             });
         }
@@ -528,28 +582,20 @@ namespace Observatory.PluginManagement
             NativePopup.CloseAll();
         }
 
-        private void BeginBulkUpdate(IObservatoryWorker worker)
+        private static void BeginBulkUpdate(IObservatoryWorker worker)
         {
             PluginUIGrid? listView = FindPluginListView(worker);
             if (listView == null)
                 return;
-
-            ExecuteOnUIThread(() =>
-            {
-                listView.SuspendDrawing();
-            });
+            listView.SuspendSorting();
         }
 
-        private void EndBulkUpdate(IObservatoryWorker worker)
+        private static void EndBulkUpdate(IObservatoryWorker worker)
         {
             PluginUIGrid? listView = FindPluginListView(worker);
             if (listView == null)
                 return;
-
-            ExecuteOnUIThread(() =>
-            {
-                listView.ResumeDrawing();
-            });
+            listView.ResumeSorting();
         }
 
         private static PluginUIGrid? FindPluginListView(IObservatoryWorker worker)

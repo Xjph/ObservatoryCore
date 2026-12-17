@@ -1,4 +1,6 @@
-﻿using System.Speech.Synthesis;
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Timers;
 using Observatory.Framework;
 using Observatory.Framework.Files;
@@ -79,33 +81,6 @@ namespace Observatory.PluginManagement
                 try
                 {
                     worker.StatusChange((Status)journalEventArgs.journalEvent);
-                }
-                catch (PluginException ex)
-                {
-                    RecordError(ex);
-                }
-                catch (Exception ex)
-                {
-                    RecordError(
-                        ex,
-                        worker.Name,
-                        journalEventArgs.journalType.Name,
-                        ((JournalBase)journalEventArgs.journalEvent).Json
-                    );
-                }
-                ResetTimer();
-            }
-        }
-
-        public void OnCargoUpdate(object? _, JournalEventArgs journalEventArgs)
-        {
-            foreach (var worker in observatoryWorkers)
-            {
-                if (disabledPlugins.Contains(worker))
-                    continue;
-                try
-                {
-                    worker.CargoChange((CargoFile)journalEventArgs.journalEvent);
                 }
                 catch (PluginException ex)
                 {
@@ -282,14 +257,11 @@ namespace Observatory.PluginManagement
             {
                 try
                 {
-                    // Disable obsolete warning, intentional legacy compatibility.
-#pragma warning disable CS0618
                     plugin.HandlePluginMessage(
                         messageArgs.SourceName,
                         messageArgs.SourceVersion,
                         messageArgs.Message
                     );
-#pragma warning restore CS0618
                     PluginMessage wrappedLegacyMessage = new(
                         "LegacyPluginMessage",
                         new Dictionary<string, object> { { "message", messageArgs.Message } }

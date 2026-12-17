@@ -1,4 +1,8 @@
 ﻿namespace Observatory.Framework.Files.Journal
 {
-    public class InvitedToSquadron : SquadronCreated { }
+    public class InvitedToSquadron : JournalBase
+    {
+        public ulong SquadronID { get; init; }
+        public string SquadronName { get; init; }
+    }
 }

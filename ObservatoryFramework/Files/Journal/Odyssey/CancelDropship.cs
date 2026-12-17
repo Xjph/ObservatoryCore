@@ -1,4 +1,7 @@
 ﻿namespace Observatory.Framework.Files.Journal
 {
-    public class CancelDropship : CancelTaxi { }
+    public class CancelDropship : JournalBase
+    {
+        public int Refund { get; init; }
+    }
 }

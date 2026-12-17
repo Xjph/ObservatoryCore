@@ -4,7 +4,7 @@ namespace Observatory.Framework.Files.ParameterTypes
 {
     public class Squadron
     {
-        [JsonPropertyName("Squadron_Bank_Credits_Deoposited")]
+        [JsonPropertyName("Squadron_Bank_Credits_Deposited")]
         public long SquadronBankCreditsDeposited { get; init; }
 
         [JsonPropertyName("Squadron_Bank_Credits_Withdrawn")]

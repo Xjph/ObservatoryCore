@@ -9,6 +9,7 @@ using Observatory.Framework.Sorters;
 
 namespace Observatory.Botanist
 {
+    [PluginGuid("116D68F6-1C21-49AD-AE33-F0FEF619AF24")]
     public class Botanist : IObservatoryWorker
     {
         private IObservatoryCore Core;
@@ -206,8 +207,7 @@ namespace Observatory.Botanist
                                             var colonyDistance = GetColonyDistance(scanOrganic);
                                             var sampleNum =
                                                 scanOrganic.ScanType == ScanOrganicType.Log ? 1 : 2;
-                                            var status =
-                                                Core.GetStatus()
+                                            var status = Core.GetStatus()
                                                 ?? new()
                                                 {
                                                     Latitude = 200,
@@ -233,8 +233,8 @@ namespace Observatory.Botanist
                                             if (scanOrganic.ScanType == ScanOrganicType.Log)
                                                 MaybeCloseSamplerStatusNotification(); // Force a new notification.
 
-                                            var notificationGuid =
-                                                currentNotificationArgs?.Guid ?? Guid.NewGuid();
+                                            var notificationGuid = currentNotificationArgs?.Guid
+                                                ?? Guid.NewGuid();
                                             currentNotificationArgs = new()
                                             {
                                                 Title = scanOrganic.Species_Localised,
@@ -463,7 +463,7 @@ namespace Observatory.Botanist
                     planetItems.Add(speciesRow);
                     firstRow = false;
                 }
-                Core.AddGridItems(this, planetItems);
+                Core.AddGridItems(this, planetItems, true);
             }
         }
     }

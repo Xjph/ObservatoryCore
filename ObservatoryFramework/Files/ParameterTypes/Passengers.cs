@@ -2,7 +2,7 @@
 
 namespace Observatory.Framework.Files.ParameterTypes
 {
-    public class Passengers
+    public class PassengersType
     {
         [JsonPropertyName("Passengers_Missions_Accepted")]
         public int MissionsAccepted { get; init; }
@@ -16,7 +16,7 @@ namespace Observatory.Framework.Files.ParameterTypes
         [JsonPropertyName("Passengers_Missions_VIP")]
         public int MissionsVIP { get; init; }
 
-        [JsonPropertyName("Passnegers_Missions_Delivered")]
+        [JsonPropertyName("Passengers_Missions_Delivered")]
         public int MissionsDelivered { get; init; }
 
         [JsonPropertyName("Passengers_Missions_Ejected")]

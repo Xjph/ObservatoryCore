@@ -69,5 +69,15 @@
         /// Indicator if the signal is a station which can be docked with.
         /// </summary>
         public bool IsStation { get; init; }
+
+        /// <summary>
+        /// Powerplay power which spawned this signal.
+        /// </summary>
+        public string SpawningPower { get; init; }
+
+        /// <summary>
+        /// Powerplay power which opposes this signal.
+        /// </summary>
+        public string OpposingPower { get; init; }
     }
 }

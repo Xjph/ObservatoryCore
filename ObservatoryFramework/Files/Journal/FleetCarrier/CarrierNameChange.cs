@@ -2,7 +2,7 @@
 
 namespace Observatory.Framework.Files.Journal
 {
-    public class CarrierNameChange
+    public class CarrierNameChange : JournalBase
     {
         public ulong CarrierID { get; init; }
         public CarrierType CarrierType { get; init; }

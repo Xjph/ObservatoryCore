@@ -1,4 +1,8 @@
-﻿namespace Observatory.Utils
+﻿using System;
+using System.Net.Http;
+using System.Threading.Tasks;
+
+namespace Observatory.Utils
 {
     public sealed class HttpClient
     {

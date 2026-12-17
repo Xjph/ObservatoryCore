@@ -17,7 +17,9 @@ namespace Observatory.Framework.Files.Journal
         public FuelCapacity FuelCapacity { get; init; }
         public double MaxJumpRange { get; init; }
         public ulong Rebuy { get; init; }
-        public bool Hot { get; init; }
+
+        [Obsolete(JournalUtilities.LawUpdate)]
+        public bool? Hot { get; init; }
         public ImmutableList<Modules> Modules { get; init; }
     }
 }

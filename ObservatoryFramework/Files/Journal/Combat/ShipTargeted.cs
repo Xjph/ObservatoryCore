@@ -21,5 +21,9 @@ namespace Observatory.Framework.Files.Journal
         public float SubsystemHealth { get; init; }
         public string Power { get; init; }
         public string SquadronID { get; init; }
+        public int GlobalFine { get; init; }
+        public int GlobalBounty { get; init; }
+        public int LocalUnconfirmedFactionFine { get; init; }
+        public int LocalUnconfirmedFactionBounty { get; init; }
     }
 }

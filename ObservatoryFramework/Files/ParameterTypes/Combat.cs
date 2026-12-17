@@ -74,5 +74,14 @@ namespace Observatory.Framework.Files.ParameterTypes
 
         [JsonPropertyName("Settlement_Defended")]
         public int SettlementDefended { get; init; }
+
+        [JsonPropertyName("Dropships_Taken")]
+        public int DropshipsTaken { get; init; }
+
+        [JsonPropertyName("Dropships_Booked")]
+        public int DropshipsBooked { get; init; }
+
+        [JsonPropertyName("Dropships_Cancelled")]
+        public int DropshipsCancelled { get; init; }
     }
 }

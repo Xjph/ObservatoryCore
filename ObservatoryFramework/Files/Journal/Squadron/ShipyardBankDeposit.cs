@@ -1,6 +1,6 @@
 ﻿namespace Observatory.Framework.Files.Journal
 {
-    public class ShipyardBankDeposit
+    public class ShipyardBankDeposit : JournalBase
     {
         public ulong MarketID { get; init; }
         public string ShipType { get; init; }

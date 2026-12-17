@@ -29,7 +29,7 @@ namespace Observatory.Framework.Files
         /// <summary>
         /// Currently selected fire group.
         /// </summary>
-        public int Firegroup { get; init; }
+        public int FireGroup { get; init; }
 
         /// <summary>
         /// UI component currently focused by the player.

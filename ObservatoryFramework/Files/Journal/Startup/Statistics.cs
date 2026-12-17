@@ -13,7 +13,7 @@ namespace Observatory.Framework.Files.Journal
         public Trading Trading { get; init; }
         public Mining Mining { get; init; }
         public Exploration Exploration { get; init; }
-        public Passengers Passengers { get; init; }
+        public PassengersType Passengers { get; init; }
 
         [JsonPropertyName("Search_And_Rescue")]
         public ParameterTypes.SearchAndRescue SearchAndRescue { get; init; }

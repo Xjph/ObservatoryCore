@@ -1,7 +1,31 @@
-﻿namespace Observatory.Framework.Files.Journal
+﻿using System.Collections.Immutable;
+using Observatory.Framework.Files.ParameterTypes;
+
+namespace Observatory.Framework.Files.Journal
 {
     /// <summary>
     /// Event generated when the full spectrum scanner finds surface signals on a body.
     /// </summary>
-    public class FSSBodySignals : SAASignalsFound { }
+    public class FSSBodySignals : JournalBase
+    {
+        /// <summary>
+        /// Unique ID of current system.
+        /// </summary>
+        public ulong SystemAddress { get; init; }
+
+        /// <summary>
+        /// Name of the scanned body.
+        /// </summary>
+        public string BodyName { get; init; }
+
+        /// <summary>
+        /// ID of the body within the system.
+        /// </summary>
+        public int BodyID { get; init; }
+
+        /// <summary>
+        /// List of signals found.
+        /// </summary>
+        public ImmutableList<Signal> Signals { get; init; }
+    }
 }

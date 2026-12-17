@@ -1,5 +1,4 @@
 ﻿using System.Collections.Immutable;
-using System.Text.Json.Serialization;
 using Observatory.Framework.Files.ParameterTypes;
 
 namespace Observatory.Framework.Files.Journal
@@ -17,7 +16,7 @@ namespace Observatory.Framework.Files.Journal
         public float JumpRangeMax { get; init; }
         public bool PendingDecommission { get; init; }
         public CarrierSpaceUsage SpaceUsage { get; init; }
-        public ParameterTypes.CarrierFinance Finance { get; init; }
+        public CarrierFinanceType Finance { get; init; }
         public ImmutableList<CarrierCrew> Crew { get; init; }
         public ImmutableList<CarrierPack> ShipPacks { get; init; }
         public ImmutableList<CarrierPack> ModulePacks { get; init; }

@@ -1,13 +1,18 @@
-﻿using System.Data;
+﻿using System;
+using System.Collections.Generic;
+using System.Data;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using Eto.Forms;
 using Observatory.Framework;
 using Observatory.Framework.Interfaces;
 using Observatory.Utils;
@@ -21,10 +26,8 @@ namespace Observatory.PluginManagement
             get { return _instance.Value; }
         }
 
-        public static string PluginPath = Path.Combine(
-            AppDomain.CurrentDomain.BaseDirectory,
-            "plugins"
-        );
+        public static string PluginPath =
+            $"{AppDomain.CurrentDomain.BaseDirectory}{Path.DirectorySeparatorChar}plugins";
 
         private static readonly Lazy<PluginManager> _instance = new Lazy<PluginManager>(
             NewPluginManager
@@ -35,7 +38,7 @@ namespace Observatory.PluginManagement
             return new PluginManager();
         }
 
-        public readonly List<(string error, string detail)> errorList;
+        public readonly List<(string error, string? detail)> errorList;
         public readonly List<Panel> pluginPanels;
         public readonly List<DataTable> pluginTables;
         private readonly List<IObservatoryWorker>? _workerPlugins;
@@ -43,13 +46,23 @@ namespace Observatory.PluginManagement
         private readonly Dictionary<IObservatoryPlugin, PluginStatus> _pluginStatus = [];
         private readonly PluginCore core;
         private readonly PluginEventHandler pluginHandler;
-
         private readonly JsonSerializerOptions SettingsJsonSerializerOptions =
             new JsonSerializerOptions()
             {
                 UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip,
                 ReferenceHandler = ReferenceHandler.IgnoreCycles,
             };
+
+#if !LINUX
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern IntPtr AddDllDirectory(string NewDirectory);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SetDefaultDllDirectories(uint DirectoryFlags);
+
+        private const uint LOAD_LIBRARY_SEARCH_DEFAULT_DIRS = 0x00001000;
+#endif
 
         public PluginCore Core
         {
@@ -106,6 +119,7 @@ namespace Observatory.PluginManagement
 
         private PluginManager()
         {
+            SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
             core = new PluginCore();
 
             errorList = LoadPlugins(out _workerPlugins, out _notifyPlugins);
@@ -117,10 +131,9 @@ namespace Observatory.PluginManagement
 
             logMonitor.JournalEntry += pluginHandler.OnJournalEvent;
             logMonitor.StatusUpdate += pluginHandler.OnStatusUpdate;
-            logMonitor.CargoUpdate += pluginHandler.OnCargoUpdate;
             logMonitor.LogMonitorStateChanged += pluginHandler.OnLogMonitorStateChanged;
 
-            var allPluginSettings = LoadAllPluginSettings();
+            var allPluginSettings = SettingsManager.Current.PluginSettings;
 
             foreach (var plugin in _workerPlugins ?? [])
             {
@@ -130,9 +143,7 @@ namespace Observatory.PluginManagement
                 }
                 catch (Exception ex)
                 {
-                    errorList.Add(
-                        ($"{plugin.ShortName}: {ex.Message}", ex.StackTrace ?? string.Empty)
-                    );
+                    errorList.Add(($"{plugin.ShortName}: {ex.Message}", ex.StackTrace));
                     _pluginStatus[plugin] = PluginStatus.SettingsReset;
                 }
 
@@ -142,14 +153,12 @@ namespace Observatory.PluginManagement
                 }
                 catch (PluginException ex)
                 {
-                    errorList.Add((FormatErrorMessage(ex), ex.StackTrace ?? string.Empty));
+                    errorList.Add((FormatErrorMessage(ex), ex.StackTrace));
                     _pluginStatus[plugin] = PluginStatus.Errored;
                 }
                 catch (Exception ex)
                 {
-                    errorList.Add(
-                        ($"{plugin.ShortName}: {ex.Message}", ex.StackTrace ?? string.Empty)
-                    );
+                    errorList.Add(($"{plugin.ShortName}: {ex.Message}", ex.StackTrace));
                     _pluginStatus[plugin] = PluginStatus.Errored;
                 }
             }
@@ -165,9 +174,7 @@ namespace Observatory.PluginManagement
                     }
                     catch (Exception ex)
                     {
-                        errorList.Add(
-                            ($"{plugin.ShortName}: {ex.Message}", ex.StackTrace ?? string.Empty)
-                        );
+                        errorList.Add(($"{plugin.ShortName}: {ex.Message}", ex.StackTrace));
                         _pluginStatus[plugin] = PluginStatus.SettingsReset;
                     }
 
@@ -177,14 +184,12 @@ namespace Observatory.PluginManagement
                     }
                     catch (PluginException ex)
                     {
-                        errorList.Add((FormatErrorMessage(ex), ex.StackTrace ?? string.Empty));
+                        errorList.Add((FormatErrorMessage(ex), ex.StackTrace));
                         _pluginStatus[plugin] = PluginStatus.Errored;
                     }
                     catch (Exception ex)
                     {
-                        errorList.Add(
-                            ($"{plugin.ShortName}: {ex.Message}", ex.StackTrace ?? string.Empty)
-                        );
+                        errorList.Add(($"{plugin.ShortName}: {ex.Message}", ex.StackTrace));
                         _pluginStatus[plugin] = PluginStatus.Errored;
                     }
                 }
@@ -210,31 +215,10 @@ namespace Observatory.PluginManagement
             return $"{ex.PluginName}: {ex.UserMessage}";
         }
 
-        private Dictionary<string, object> LoadAllPluginSettings()
-        {
-            string savedSettings = Properties.Core.Default.PluginSettings;
-            Dictionary<string, object> pluginSettings;
-
-            if (!String.IsNullOrWhiteSpace(savedSettings))
-            {
-                var settings = JsonSerializer.Deserialize<Dictionary<string, object>>(
-                    savedSettings,
-                    SettingsJsonSerializerOptions
-                );
-
-                pluginSettings = settings ?? [];
-            }
-            else
-            {
-                pluginSettings = [];
-            }
-            return pluginSettings;
-        }
-
         internal static Guid GetPluginGuid(IObservatoryPlugin plugin)
         {
-            var guidProp = plugin.GetType().GetProperty("Guid");
-            var guid = guidProp?.GetValue(plugin.GetType()) as Guid?;
+            var guidAttr = plugin.GetType().GetCustomAttribute<PluginGuid>();
+            var guid = guidAttr?.Guid;
             return guid ?? Guid.Empty;
         }
 
@@ -292,24 +276,9 @@ namespace Observatory.PluginManagement
             return settingNames;
         }
 
-        public void SaveSettings(IObservatoryPlugin plugin)
+        public static void SaveSettings(IObservatoryPlugin plugin)
         {
-            string savedSettings = Properties.Core.Default.PluginSettings;
-            Dictionary<string, object>? pluginSettings;
-
-            if (!String.IsNullOrWhiteSpace(savedSettings))
-            {
-                pluginSettings = JsonSerializer.Deserialize<Dictionary<string, object>>(
-                    savedSettings,
-                    SettingsJsonSerializerOptions
-                );
-                pluginSettings ??= [];
-            }
-            else
-            {
-                pluginSettings = [];
-            }
-
+            var pluginSettings = SettingsManager.Current.PluginSettings;
             Guid pluginGuid = GetPluginGuid(plugin);
             string settingsKey = pluginGuid == Guid.Empty ? plugin.Name : pluginGuid.ToString();
 
@@ -328,12 +297,6 @@ namespace Observatory.PluginManagement
                 pluginSettings.Remove(plugin.Name);
             }
 
-            string newSettings = JsonSerializer.Serialize(
-                pluginSettings,
-                SettingsJsonSerializerOptions
-            );
-
-            Properties.Core.Default.PluginSettings = newSettings;
             SettingsManager.Save();
         }
 
@@ -351,21 +314,7 @@ namespace Observatory.PluginManagement
                 .. AllPlugins.Select(p => p.Name),
             ];
 
-            string savedSettings = Properties.Core.Default.PluginSettings;
-            Dictionary<string, object>? pluginSettings;
-
-            if (!String.IsNullOrWhiteSpace(savedSettings))
-            {
-                pluginSettings = JsonSerializer.Deserialize<Dictionary<string, object>>(
-                    savedSettings,
-                    SettingsJsonSerializerOptions
-                );
-                pluginSettings ??= [];
-            }
-            else
-            {
-                pluginSettings = [];
-            }
+            var pluginSettings = SettingsManager.Current.PluginSettings;
 
             bool isDirty = false;
             foreach (string settingKey in pluginSettings.Keys.ToList()) // copy to avoid errors due to removing from the list we're iterating
@@ -382,12 +331,6 @@ namespace Observatory.PluginManagement
 
             if (isDirty)
             {
-                string newSettings = JsonSerializer.Serialize(
-                    pluginSettings,
-                    SettingsJsonSerializerOptions
-                );
-
-                Properties.Core.Default.PluginSettings = newSettings;
                 SettingsManager.Save();
             }
         }
@@ -397,14 +340,14 @@ namespace Observatory.PluginManagement
             pluginHandler.SetPluginEnabled(plugin, enabled);
         }
 
-        private List<(string, string)> LoadPlugins(
+        private List<(string, string?)> LoadPlugins(
             out List<IObservatoryWorker> observatoryWorkers,
             out List<IObservatoryNotifier> observatoryNotifiers
         )
         {
             observatoryWorkers = [];
             observatoryNotifiers = [];
-            var errorList = new List<(string, string)>();
+            var errorList = new List<(string, string?)>();
 
             var pluginPath = PluginPath;
 
@@ -448,27 +391,6 @@ namespace Observatory.PluginManagement
 
                 string recursionGuard = string.Empty;
 
-                [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
-                static extern bool SetDllDirectory(string lpPathName);
-
-                // Kind of gross, but we need to place non-managed dependencies
-                // in a location that can be found automatically by the loader.
-                foreach (var dep in pluginLibraries.SelectMany(p => p.PluginDependencies))
-                {
-                    var peHeaderOffset = dep.Value[0x3C];
-                    var peHeader = dep.Value[peHeaderOffset..(peHeaderOffset + 2)];
-                    if (!(peHeader[0] == 'P' && peHeader[1] == 'E'))
-                    {
-                        Debug.WriteLine($"Non-managed dependency: {dep.Key}");
-
-                        var storageFolder = core.GetStorageFolderForPlugin("Core");
-
-                        var depPath = $"{storageFolder}{Path.DirectorySeparatorChar}{dep.Key}";
-                        SetDllDirectory(storageFolder);
-                        File.WriteAllBytes(depPath, dep.Value);
-                    }
-                }
-
                 AssemblyLoadContext.Default.Resolving += (context, name) =>
                 {
                     if ((name?.Name?.EndsWith("resources")).GetValueOrDefault(false))
@@ -499,7 +421,7 @@ namespace Observatory.PluginManagement
 
                     if (depLibraries.Count != 0)
                     {
-                        Debug.WriteLine($"Loading plugin dependency {name?.Name}");
+                        Debug.WriteLine($"Loading plugin dependency {name.Name}");
                         return context.LoadFromStream(new MemoryStream(depLibraries[0].Value));
                     }
 
@@ -566,7 +488,7 @@ namespace Observatory.PluginManagement
 
         private static List<PluginPackage> CollectPlugins(
             string pluginFolder,
-            List<(string, string)> errorList
+            List<(string, string?)> errorList
         )
         {
             var files = Directory.GetFiles(pluginFolder, "*.eop"); // Elite Observatory Plugin
@@ -612,7 +534,7 @@ namespace Observatory.PluginManagement
 
         private static List<PluginPackage> CollectLegacyPlugins(
             string pluginFolder,
-            List<(string, string)> errorList
+            List<(string, string?)> errorList
         )
         {
             var plugins = new List<PluginPackage>();
@@ -641,8 +563,86 @@ namespace Observatory.PluginManagement
             List<IObservatoryNotifier> notifiers
         )
         {
-            var pluginAssembly = AssemblyLoadContext.Default.LoadFromStream(
-                new MemoryStream(plugin.PluginLibrary)
+            // Save each extracted plugin to its own folder to allow dependencies
+            // to be automatically located by the loader.
+            // There are platform specific ways to handle this better, but it's easier to
+            // handle cross-platform in a crude but uniform way.
+            var pluginExtractRoot = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "ObservatoryCore",
+                ".plugins"
+            );
+
+            var safeName = string.Join(string.Empty, plugin.PluginLibraryName);
+            var provisionalDirectory = Path.Combine(
+                pluginExtractRoot,
+                safeName.Replace(".dll", string.Empty)
+            );
+
+            if (Directory.Exists(provisionalDirectory))
+            {
+                Directory.Delete(provisionalDirectory, true);
+            }
+            Directory.CreateDirectory(provisionalDirectory);
+
+            var provisionalFile = Path.Combine(provisionalDirectory, plugin.PluginLibraryName);
+            File.WriteAllBytes(provisionalFile, plugin.PluginLibrary);
+
+            var resolverPaths = Directory
+                .GetFiles(RuntimeEnvironment.GetRuntimeDirectory(), "*.dll")
+                .Append(typeof(IObservatoryPlugin).Assembly.Location)
+                .Append(provisionalFile);
+
+            using var metadata = new MetadataLoadContext(new PathAssemblyResolver(resolverPaths));
+            var metaAssembly = metadata.LoadFromAssemblyPath(provisionalFile);
+
+            string finalDirectory = provisionalDirectory;
+            foreach (var type in metaAssembly.GetExportedTypes())
+            {
+                try
+                {
+                    var guidAttrib = type.GetCustomAttributesData()
+                        .FirstOrDefault(attr =>
+                            attr.AttributeType.FullName == typeof(PluginGuid).FullName
+                        );
+
+                    if (
+                        guidAttrib?.ConstructorArguments.FirstOrDefault().Value is string guidString
+                        && Guid.TryParse(guidString, out Guid guid)
+                    )
+                    {
+                        finalDirectory = Path.Combine(pluginExtractRoot, guid.ToString());
+
+                        if (Directory.Exists(finalDirectory))
+                        {
+                            Directory.Delete(finalDirectory, true);
+                        }
+
+                        // This happens automatically later when `metadata` goes out of scope,
+                        // but need to do it in advance to unlock and move the file.
+                        metadata.Dispose();
+                        Directory.Move(provisionalDirectory, finalDirectory);
+                        provisionalDirectory = finalDirectory;
+                        break;
+                    }
+                }
+                catch
+                {
+                    // TODO: Handle this failure
+                }
+            }
+
+#if !LINUX
+            AddDllDirectory(finalDirectory);
+#endif
+
+            foreach (var dep in plugin.PluginDependencies)
+            {
+                File.WriteAllBytes(Path.Combine(finalDirectory, dep.Key), dep.Value);
+            }
+
+            var pluginAssembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(
+                Path.Combine(finalDirectory, plugin.PluginLibraryName)
             );
 
             Type[] types;
@@ -1021,6 +1021,7 @@ namespace Observatory.PluginManagement
                 else
                     PluginLibrary = pluginLibBytes;
 
+                PluginLibraryName = pluginTarget.Runtime.First().Key.Split('/').Last();
                 var nameAndVersion = pluginLibraryEntry.Key.Split('/') ?? ["No Library", "0"];
                 PluginName = nameAndVersion.First() ?? string.Empty;
                 var versionWithoutSuffx = VersionSuffixRegEx.Replace(
@@ -1087,6 +1088,7 @@ namespace Observatory.PluginManagement
 
             public string PluginName;
             public FileInfo PluginFile;
+            public string PluginLibraryName;
             public byte[] PluginLibrary;
             public Dictionary<string, byte[]> PluginDependencies;
             public DateTime Modified => PluginFile.LastWriteTime;

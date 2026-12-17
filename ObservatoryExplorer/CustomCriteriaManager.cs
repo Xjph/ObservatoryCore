@@ -787,15 +787,17 @@ namespace Observatory.Explorer
             RunCustomFunctions(allBodies, AllBodiesFunctions, scanHistory);
         }
 
-        public void CustomJump(FSDJump jump, Dictionary<ulong, Dictionary<int, Scan>> scanHistory)
+        public void CustomJump<T>(T jump, Dictionary<ulong, Dictionary<int, Scan>> scanHistory)
+            where T : JournalBase
         {
             RunCustomFunctions(jump, JumpFunctions, scanHistory);
         }
 
-        public void CustomSignals(
-            SAASignalsFound signalsFound,
+        public void CustomSignals<T>(
+            T signalsFound,
             Dictionary<ulong, Dictionary<int, Scan>> scanHistory
         )
+            where T : JournalBase
         {
             RunCustomFunctions(signalsFound, BodySignalsFunctions, scanHistory);
         }

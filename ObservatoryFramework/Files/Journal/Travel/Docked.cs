@@ -94,5 +94,6 @@ namespace Observatory.Framework.Files.Journal
         public bool CockpitBreach { get; init; }
         public bool Taxi { get; init; }
         public bool Multicrew { get; init; }
+        public LandingPads LandingPads { get; init; }
     }
 }

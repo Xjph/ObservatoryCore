@@ -1,6 +1,6 @@
 ﻿namespace Observatory.Framework.Files.Journal
 {
-    public class CapShipBound : JournalBase
+    public class CapShipBond : JournalBase
     {
         public long Reward { get; init; }
         public string AwardingFaction { get; init; }

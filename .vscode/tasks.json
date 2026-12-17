@@ -1,16 +1,83 @@
 {
     "version": "2.0.0",
+    "options": {
+        "cwd": "${workspaceFolder}"
+    },
+    "linux": {
+        "options": {
+            "cwd": "${workspaceFolder}",
+            "env": {
+                "DOTNET_ROOT": "${userHome}/.dotnet",
+                "PATH": "${userHome}/.dotnet:${env:PATH}"
+            }
+        }
+    },
     "tasks": [
+        {
+            "label": "build framework",
+            "command": "dotnet",
+            "type": "process",
+            "args": [
+                "build",
+                "${workspaceFolder}/ObservatoryFramework/ObservatoryFramework.csproj",
+                "-c",
+                "Release",
+                "/property:GenerateFullPaths=true",
+                "/consoleloggerparameters:NoSummary"
+            ],
+            "problemMatcher": "$msCompile"
+        },
         {
             "label": "build",
             "command": "dotnet",
             "type": "process",
             "args": [
                 "build",
-                "${workspaceFolder}/ObservatoryCore/ObservatoryCore.csproj",
+                "${workspaceFolder}/ObservatoryDev/ObservatoryDev.sln",
+                "-c",
+                "Debug",
                 "/property:GenerateFullPaths=true",
                 "/consoleloggerparameters:NoSummary"
             ],
+            "dependsOn": "build framework",
+            "problemMatcher": "$msCompile",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            }
+        },
+        {
+            "label": "build-linux",
+            "command": "dotnet",
+            "type": "process",
+            "args": [
+                "build",
+                "${workspaceFolder}/ObservatoryDev/ObservatoryDev.sln",
+                "-c",
+                "LinuxDebug",
+                "/property:GenerateFullPaths=true",
+                "/consoleloggerparameters:NoSummary"
+            ],
+            "dependsOn": "build framework",
+            "problemMatcher": "$msCompile",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            }
+        },
+        {
+            "label": "build core",
+            "command": "dotnet",
+            "type": "process",
+            "args": [
+                "build",
+                "${workspaceFolder}/ObservatoryCore/ObservatoryCore.csproj",
+                "-c",
+                "Debug",
+                "/property:GenerateFullPaths=true",
+                "/consoleloggerparameters:NoSummary"
+            ],
+            "dependsOn": "build framework",
             "problemMatcher": "$msCompile"
         },
         {
@@ -23,6 +90,7 @@
                 "/property:GenerateFullPaths=true",
                 "/consoleloggerparameters:NoSummary"
             ],
+            "dependsOn": "build framework",
             "problemMatcher": "$msCompile"
         },
         {
@@ -32,10 +100,12 @@
             "args": [
                 "watch",
                 "run",
+                "--project",
                 "${workspaceFolder}/ObservatoryCore/ObservatoryCore.csproj",
                 "/property:GenerateFullPaths=true",
                 "/consoleloggerparameters:NoSummary"
             ],
+            "dependsOn": "build framework",
             "problemMatcher": "$msCompile"
         }
     ]

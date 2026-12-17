@@ -1,8 +1,5 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using Eto.Drawing;
+using Eto.Forms;
 using Observatory.Framework;
 using Observatory.Framework.Interfaces;
 
@@ -12,7 +9,7 @@ namespace Observatory.UI
     {
         public static CoreForm? FindCoreForm()
         {
-            foreach (var f in Application.OpenForms)
+            foreach (var f in Application.Instance.Windows)
             {
                 if (f is CoreForm form)
                 {
@@ -24,29 +21,30 @@ namespace Observatory.UI
 
         public static Form? GetFormByTitle(string title)
         {
-            foreach (Form form in Application.OpenForms)
+            foreach (var form in Application.Instance.Windows)
             {
-                if (form.Text == title)
-                    return form;
+                if (form.Title == title)
+                    return (Form)form;
             }
             return null;
         }
 
-        public static void OpenAboutForm(AboutInfo? aboutInfo)
+        public static void OpenAboutForm(AboutInfo aboutInfo, Icon? icon = null)
         {
             if (aboutInfo != null)
             {
                 var form = GetFormByTitle($"About {aboutInfo.FullName}");
                 if (form != null)
                 {
-                    form.Activate();
+                    form.BringToFront();
+                    form.Focus();
                 }
                 else
                 {
-                    var aboutForm = new AboutForm(aboutInfo);
-                    ThemeManager.GetInstance.RegisterControl(aboutForm);
-                    aboutForm.FormClosing += (_, _) =>
-                        ThemeManager.GetInstance.UnregisterControl(aboutForm);
+                    var aboutForm = new AboutForm(aboutInfo)
+                    {
+                        Icon = icon ?? Application.Instance.MainForm.Icon,
+                    };
                     aboutForm.Show();
                 }
             }
@@ -54,41 +52,19 @@ namespace Observatory.UI
 
         public static void OpenPluginSettingsForm(IObservatoryPlugin plugin)
         {
-            var settingsTitle = $"{plugin.Name} Settings";
-            var form = GetFormByTitle(settingsTitle);
-            if (form != null)
-            {
-                form.Activate();
-            }
-            else
-            {
-                var settingsForm = new SettingsForm(plugin);
-                settingsForm.Show();
-            }
-        }
-
-        public static void OpenPluginPopoutForm(IObservatoryPlugin plugin, TabPage? pluginTab)
-        {
-            var form = GetFormByTitle(plugin.Name);
-            if (form != null)
-            {
-                form.Activate();
-            }
-            else if (pluginTab != null)
-            {
-                var popoutForm = new PopoutForm(pluginTab, plugin);
-                ThemeManager.GetInstance.RegisterControl(popoutForm);
-                popoutForm.Show();
-            }
+            var mainSettings = Settings.MainSettings.GetMainSettingsWindow();
+            mainSettings.Show();
+            mainSettings.ShowPluginSettings(plugin);
         }
 
         public static void FocusPluginTabOrWindow(IObservatoryPlugin plugin)
         {
             // Check first if the plugin is popped out and activate/raise that window.
-            Form? pluginPopout = FormsManager.GetFormByTitle(plugin.Name);
+            Form? pluginPopout = GetFormByTitle(plugin.Name);
             if (pluginPopout != null)
             {
-                pluginPopout.Activate();
+                pluginPopout.BringToFront();
+                pluginPopout.Focus();
             }
             else
             {

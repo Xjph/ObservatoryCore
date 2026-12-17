@@ -11,7 +11,9 @@
         public long TransferTime { get; init; }
         public uint BuyPrice { get; init; }
         public uint BuyMercCoinsPrice { get; init; }
-        public bool Hot { get; init; }
+
+        [Obsolete(JournalUtilities.LawUpdate)]
+        public bool? Hot { get; init; }
         public string EngineerModifications { get; init; }
         public int Level { get; init; }
         public float Quality { get; init; }

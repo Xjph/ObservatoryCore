@@ -1,8 +1,15 @@
+using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using Eto.Forms;
 using Observatory.Framework;
 using Observatory.Framework.Files;
 
@@ -64,6 +71,7 @@ namespace Observatory.Utils
             cargoWatcher!.EnableRaisingEvents = true;
             SetLogMonitorState(LogMonitorState.Realtime);
             JournalPoke();
+            Application.Instance.Invoke(() => statusLabel?.Text = "Monitoring");
         }
 
         public void Stop()
@@ -72,6 +80,7 @@ namespace Observatory.Utils
             statusWatcher!.EnableRaisingEvents = false;
             cargoWatcher!.EnableRaisingEvents = false;
             SetLogMonitorState(LogMonitorState.Idle);
+            Application.Instance.Invoke(() => statusLabel?.Text = "Stopped");
         }
 
         public void ChangeWatchedDirectory(string path)
@@ -130,12 +139,12 @@ namespace Observatory.Utils
 
         public void PrereadJournals()
         {
-            if (Properties.Core.Default.StartReadAll)
+            if (SettingsManager.Current.StartReadAll)
                 return;
 
             SetLogMonitorState(currentState | LogMonitorState.PreRead);
 
-            DirectoryInfo logDirectory = GetJournalFolder(Properties.Core.Default.JournalFolder);
+            DirectoryInfo logDirectory = GetJournalFolder(SettingsManager.Current.JournalFolder);
             var files = GetJournalFilesOrdered(logDirectory);
 
             // Read at most the last two files (in case we were launched after the game and the latest
@@ -242,9 +251,9 @@ namespace Observatory.Utils
         {
             DirectoryInfo logDirectory;
 
-            if (path.Length == 0 && Properties.Core.Default.JournalFolder.Trim().Length > 0)
+            if (path.Length == 0 && SettingsManager.Current.JournalFolder.Trim().Length > 0)
             {
-                path = Properties.Core.Default.JournalFolder;
+                path = SettingsManager.Current.JournalFolder;
             }
 
             if (path.Length > 0)
@@ -279,14 +288,16 @@ namespace Observatory.Utils
                 throw new NotImplementedException("Current OS Platform Not Supported.");
             }
 
-            if (Properties.Core.Default.JournalFolder != path)
+            if (SettingsManager.Current.JournalFolder != path)
             {
-                Properties.Core.Default.JournalFolder = path;
+                SettingsManager.Current.JournalFolder = path;
                 SettingsManager.Save();
             }
 
             return logDirectory;
         }
+
+        public void SetStatusLabel(Label label) => statusLabel = label;
 
         public void SetLastEventLabel(Label label) => lastLabel = label;
 
@@ -332,6 +343,7 @@ namespace Observatory.Utils
         private ulong totalEvents = 0;
         private Label? lastLabel = null;
         private Label? totalLabel = null;
+        private Label? statusLabel = null;
 
         #endregion
 
@@ -339,10 +351,8 @@ namespace Observatory.Utils
 
         private void UpdateEventLabels()
         {
-            lastLabel?.Invoke(() => lastLabel.Text = $"Last Journal Event Processed: {lastEvent}");
-            totalLabel?.Invoke(() =>
-                totalLabel.Text = $"Total Journal Lines Processed: {totalEvents:N0}"
-            );
+            Application.Instance.Invoke(() => lastLabel.Text = lastEvent);
+            Application.Instance.Invoke(() => totalLabel.Text = $"{totalEvents:N0}");
         }
 
         private void SetLogMonitorState(LogMonitorState newState)
@@ -649,7 +659,7 @@ namespace Observatory.Utils
         {
             var journalFolder = GetJournalFolder();
 
-            bool poll = Properties.Core.Default.AltMonitor;
+            bool poll = SettingsManager.Current.AltMonitor;
 
             await Task.Run(() =>
             {
