@@ -34,23 +34,6 @@ namespace Observatory.NativeNotification
                 notifications.Add(notificationGuid, notification);
                 notification.Show();
             });
-            // TODO - Reimplement for Eto.Forms
-            //Application
-            //    .OpenForms[0]
-            //    ?.Invoke(() =>
-            //    {
-            //        var notification = new NotificationForm(notificationGuid, notificationArgs);
-
-            //        notification.FormClosed += NotifyWindow_Closed;
-
-            //        foreach (var notificationForm in notifications)
-            //        {
-            //            notificationForm.Value.AdjustOffset(true);
-            //        }
-
-            //        notifications.Add(notificationGuid, notification);
-            //        notification.Show();
-            //    });
 
             return notificationGuid;
         }
@@ -62,48 +45,48 @@ namespace Observatory.NativeNotification
                 var currentNotification = (NotificationForm)sender;
 
                 foreach (
-                    var notification in notifications.Where(n =>
-                        n.Value.CreationTime < currentNotification.CreationTime
+                    var notification in notifications.Values.Where(n =>
+                        n.Sequence < currentNotification.Sequence
                     )
                 )
                 {
-                    notification.Value.AdjustOffset(false);
+                    notification.AdjustOffset(false);
                 }
 
-                if (notifications.ContainsKey(currentNotification.Guid))
+                notifications.Remove(currentNotification.Guid);
+            }
+        }
+
+        public void CloseNotification(Guid guid) =>
+            Application.Instance.InvokeAsync(() =>
+            {
+                if (notifications.TryGetValue(guid, out NotificationForm? value))
                 {
-                    notifications.Remove(currentNotification.Guid);
+                    value.Close();
                 }
-            }
-        }
+            });
 
-        public void CloseNotification(Guid guid)
-        {
-            if (notifications.TryGetValue(guid, out NotificationForm? value))
+        public void UpdateNotification(NotificationArgs notificationArgs) =>
+            Application.Instance.InvokeAsync(() =>
             {
-                value.Close();
-            }
-        }
+                var guid = notificationArgs.Guid
+                    ?? throw new ArgumentNullException(
+                        nameof(notificationArgs),
+                        "Cannot update notification without Guid."
+                    );
+                if (notifications.TryGetValue(guid, out NotificationForm? value))
+                {
+                    value.Update(notificationArgs);
+                }
+            });
 
-        public void UpdateNotification(NotificationArgs notificationArgs)
-        {
-            var guid = notificationArgs.Guid
-                ?? throw new ArgumentNullException(
-                    nameof(notificationArgs),
-                    "Cannot update notification without Guid."
-                );
-            if (notifications.TryGetValue(guid, out NotificationForm? value))
+        public void CloseAll() =>
+            Application.Instance.InvokeAsync(() =>
             {
-                value.Update(notificationArgs);
-            }
-        }
-
-        public void CloseAll()
-        {
-            foreach (var notification in notifications)
-            {
-                notification.Value?.Close();
-            }
-        }
+                foreach (var notification in notifications.Values.ToList())
+                {
+                    notification?.Close();
+                }
+            });
     }
 }

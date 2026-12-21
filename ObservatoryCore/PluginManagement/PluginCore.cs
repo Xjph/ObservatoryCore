@@ -275,7 +275,7 @@ namespace Observatory.PluginManagement
                     pluginStorageKey = pluginAssemblyName;
                 }
 
-                return GetStorageFolderForPlugin(pluginStorageKey);
+                return GetStorageFolderForPlugin(pluginStorageKey) + Path.DirectorySeparatorChar;
             }
         }
 

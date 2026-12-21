@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
-using System.Speech.Synthesis;
 using System.Text;
 using Eto.Drawing;
 using Eto.Forms;
@@ -185,7 +184,16 @@ namespace Observatory.UI
 
             switch (plugin.PluginUI.PluginUIType)
             {
-                case Framework.PluginUI.UIType.Panel:
+                case PluginUI.UIType.Eto:
+                    if (plugin.PluginUI.UI is Control etoControl)
+                        tab.Content = etoControl;
+                    else
+                        tab.Content = new Label
+                        {
+                            Text = $"{plugin.Name} does not provide an Eto-compatible UI.",
+                        };
+                    break;
+                case PluginUI.UIType.Panel:
 #if LINUX
                     tab.Content = new Label
                     {
@@ -194,20 +202,20 @@ namespace Observatory.UI
 #else
                     if (
                         OperatingSystem.IsWindows()
-                        && plugin.PluginUI.UI is System.Windows.Forms.Control control
+                        && plugin.PluginUI.UI is System.Windows.Forms.Control wfControl
                     )
                     {
-                        ThemeManager.GetInstance.RegisterControl(control);
-                        control.Dock = System.Windows.Forms.DockStyle.Fill;
-                        tab.Content = control.ToEto();
+                        ThemeManager.GetInstance.RegisterControl(wfControl);
+                        wfControl.Dock = System.Windows.Forms.DockStyle.Fill;
+                        tab.Content = wfControl.ToEto();
                     }
 #endif
                     break;
-                case Framework.PluginUI.UIType.Basic:
+                case PluginUI.UIType.Basic:
                     tab.Content = new PluginUIGrid(plugin);
                     plugin.PluginUI.UI = tab.Content;
                     break;
-                case Framework.PluginUI.UIType.None:
+                case PluginUI.UIType.None:
                     return null;
             }
 

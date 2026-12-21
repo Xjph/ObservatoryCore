@@ -591,7 +591,18 @@ namespace Observatory.PluginManagement
             var resolverPaths = Directory
                 .GetFiles(RuntimeEnvironment.GetRuntimeDirectory(), "*.dll")
                 .Append(typeof(IObservatoryPlugin).Assembly.Location)
-                .Append(provisionalFile);
+                .Append(provisionalFile)
+                .ToList();
+
+            if (
+                plugin.Legacy
+                && plugin.PluginDependencies.Count > 0
+                && !string.IsNullOrWhiteSpace(plugin.PluginFile.DirectoryName)
+            )
+                foreach (var dep in plugin.PluginDependencies)
+                    resolverPaths.Add(
+                        Path.Combine(plugin.PluginFile.DirectoryName, "deps", dep.Key)
+                    );
 
             using var metadata = new MetadataLoadContext(new PathAssemblyResolver(resolverPaths));
             var metaAssembly = metadata.LoadFromAssemblyPath(provisionalFile);
@@ -951,6 +962,7 @@ namespace Observatory.PluginManagement
                 {
                     Legacy = true;
                     PluginLibrary = File.ReadAllBytes(filePath);
+                    PluginLibraryName = PluginFile.Name;
                     PluginName = PluginFile.Name;
                     Version = new Version(1, 0, 0, 0);
 
@@ -988,6 +1000,7 @@ namespace Observatory.PluginManagement
             [MemberNotNull(nameof(PluginName))]
             [MemberNotNull(nameof(PluginLibrary))]
             [MemberNotNull(nameof(Version))]
+            [MemberNotNull(nameof(PluginLibraryName))]
             private void ProcessPluginManifest(PluginBundle bundle)
             {
                 // Should never happen but just in case.
@@ -1064,10 +1077,12 @@ namespace Observatory.PluginManagement
             [MemberNotNull(nameof(PluginName))]
             [MemberNotNull(nameof(PluginLibrary))]
             [MemberNotNull(nameof(Version))]
+            [MemberNotNull(nameof(PluginLibraryName))]
             private void ProcessLegacyPlugin(PluginBundle bundle)
             {
                 Version = new Version(1, 0, 0, 0);
                 Legacy = true;
+                PluginLibraryName = "placeholder";
                 var entries = bundle.Files.Keys.Where(f => f.EndsWith(".dll"));
                 foreach (var entry in entries)
                 {
@@ -1079,6 +1094,7 @@ namespace Observatory.PluginManagement
                     else if (entry.EndsWith(".dll"))
                     {
                         PluginLibrary = bundle.Files[entry];
+                        PluginLibraryName = fileName;
                         PluginName = fileName;
                     }
                 }

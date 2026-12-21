@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using Eto.Forms;
 using Observatory.Framework;
 using Observatory.Framework.Files;
 using Observatory.Framework.Files.Journal;
@@ -35,6 +36,7 @@ namespace Observatory.Sandbox
         public AboutInfo AboutInfo =>
             new()
             {
+                FullName = "Observatory Sandbox",
                 ShortName = "Sandbox",
                 Description = "A debug plugin for testing and development.",
                 AuthorName = "Vithigar",
@@ -45,57 +47,23 @@ namespace Observatory.Sandbox
         {
             switch (journal)
             {
-                case Cargo journalCargo:
-                    Core.AddGridItem(
-                        this,
-                        new SandboxGrid
-                        {
-                            Data =
-                                $"Cargo Event: {journalCargo.Vessel} - {journalCargo.Count} items",
-                        }
-                    );
-                    var manifest = Core.GetCargo();
-                    manifest.Inventory?.ForEach(item =>
-                    {
-                        Core.AddGridItem(
-                            this,
-                            new SandboxGrid
-                            {
-                                Data = $"Cargo Item: {item.Name} - {item.Count} units",
-                            }
-                        );
-                    });
+                default:
                     break;
             }
         }
 
         public void StatusChange(Status status) { }
 
-        public void CargoChange(CargoFile cargo)
-        {
-            Core.AddGridItem(
-                this,
-                new SandboxGrid { Data = $"Cargo Change: {cargo.Vessel} - {cargo.Count} items" }
-            );
-        }
-
         public void Load(IObservatoryCore observatoryCore)
         {
             GridCollection = new();
-            SandboxGrid uiObject = new();
 
-            GridCollection.Add(uiObject);
-            pluginUI = new PluginUI(GridCollection);
+            var ui = new Label { Text = "Eto UI" };
+            pluginUI = new PluginUI(PluginUI.UIType.Eto, ui);
 
             Core = observatoryCore;
         }
 
         public void LogMonitorStateChanged(LogMonitorStateChangedEventArgs args) { }
-    }
-
-    public class SandboxGrid
-    {
-        [ColumnSuggestedWidth(300)]
-        public string Data { get; set; }
     }
 }

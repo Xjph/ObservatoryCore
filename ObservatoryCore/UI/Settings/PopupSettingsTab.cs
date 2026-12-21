@@ -4,12 +4,15 @@ using System.Linq;
 using System.Text;
 using Eto.Drawing;
 using Eto.Forms;
+using Observatory.NativeNotification;
 using Observatory.Utils;
 
 namespace Observatory.UI.Settings
 {
     internal class PopupSettingsTab : TabPage
     {
+        private readonly NativePopup _nativePopup = new();
+
         internal PopupSettingsTab()
         {
             Text = "Popup";
@@ -216,13 +219,12 @@ namespace Observatory.UI.Settings
             return button;
         }
 
-        private static Button PopupTestButton()
+        private Button PopupTestButton()
         {
             var button = new Button { Text = "Test" };
             button.Click += (_, _) =>
             {
-                var nativePopup = new Observatory.NativeNotification.NativePopup();
-                nativePopup.InvokeNativeNotification(
+                _nativePopup.InvokeNativeNotification(
                     new Observatory.Framework.NotificationArgs
                     {
                         Title = "Test Notification",
