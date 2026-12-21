@@ -65,6 +65,7 @@ namespace Observatory.Framework
             /// <summary>
             /// Panel control which is placed in plugin tab.
             /// </summary>
+            [Obsolete("Deprecated in favour of UIType.Eto, not cross-platform compatible")]
             Panel = 2,
 
             /// <summary>
@@ -72,6 +73,11 @@ namespace Observatory.Framework
             /// Not intended for use by plugins.
             /// </summary>
             Core = 3,
+
+            /// <summary>
+            /// Eto control to be placed in plugin tab.
+            /// </summary>
+            Eto = 4,
         }
     }
 }

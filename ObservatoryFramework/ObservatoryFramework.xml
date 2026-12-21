@@ -2408,6 +2408,11 @@
             Not intended for use by plugins.
             </summary>
         </member>
+        <member name="F:Observatory.Framework.PluginUI.UIType.Eto">
+            <summary>
+            Eto control to be placed in plugin tab.
+            </summary>
+        </member>
         <member name="T:Observatory.Framework.PluginUpdateStatus">
             <summary>
             The update status of a plugin returned via <see cref="T:Observatory.Framework.PluginUpdateInfo"/> from the
