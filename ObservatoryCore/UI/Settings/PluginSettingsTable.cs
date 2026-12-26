@@ -1,12 +1,13 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Reflection;
-using Eto.Forms;
+﻿using Eto.Forms;
 using Observatory.Framework;
 using Observatory.Framework.Interfaces;
 using Observatory.PluginManagement;
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
 
 namespace Observatory.UI.Settings
 {
@@ -63,7 +64,7 @@ namespace Observatory.UI.Settings
                 {
                     settingParent?.Rows.Add(
                         SettingsUtils.SettingsRow(
-                            SettingsUtils.SettingsLabel(setting.Key.Name),
+                            SettingsUtils.SettingsLabel(setting.Value),
                             settingControl
                         )
                     );
@@ -230,6 +231,7 @@ namespace Observatory.UI.Settings
                 as SettingNumericBounds;
             var min = bounds?.Minimum;
             var max = bounds?.Maximum;
+            var inc = bounds?.Increment ?? 1;
             if (Attribute.IsDefined(setting.Key, typeof(SettingNumericUseSlider)))
             {
                 var slider = new Slider
@@ -253,6 +255,7 @@ namespace Observatory.UI.Settings
                     MinValue = min ?? Int32.MinValue,
                     MaxValue = max ?? Int32.MaxValue,
                     Value = value,
+                    Increment = inc,
                 };
                 numericUpDown.ValueChanged += (_, _) =>
                 {
@@ -273,11 +276,15 @@ namespace Observatory.UI.Settings
                 as SettingNumericBounds;
             var min = bounds?.Minimum ?? Double.MinValue;
             var max = bounds?.Maximum ?? Double.MaxValue;
+            var inc = bounds?.Increment ?? 1.0d;
+            var precision = bounds?.Precision ?? GetPrecision(inc);
             var numericUpDown = new NumericStepper
             {
                 MinValue = min,
                 MaxValue = max,
                 Value = value,
+                Increment = inc,
+                DecimalPlaces = precision,
             };
             numericUpDown.ValueChanged += (_, _) =>
             {
@@ -285,6 +292,37 @@ namespace Observatory.UI.Settings
                 SaveSettings();
             };
             return numericUpDown;
+        }
+
+        // Fallback: Infer precision from the given value (essentially by counting decimal digits, squashing 0s).
+        private int GetPrecision(double n)
+        {
+            // "G15" avoids binary floating-point artifacts; "R" (round-trip) is also an option
+            string text = n.ToString("G15", CultureInfo.InvariantCulture).ToUpper();
+
+            // Handle scientific notation (e.g., 1E-05) if necessary
+            if (text.Contains('E'))
+            {
+                string[] parts = text.Split('E');
+                double[] numericParts = new double[parts.Length];
+                for (var i = 0; i < parts.Length; i++)
+                {
+                    numericParts[i] = Double.Parse(parts[i]);
+                }
+
+                // If the exponent is positive, return 0; Otherwise recurse to find the precision of
+                // the coefficient and add the absolute value of the negative exponent.
+                int precision = 0;
+                if (numericParts[1] < 0)
+                    precision = GetPrecision(numericParts[0]) + Math.Abs(Convert.ToInt32(numericParts[1]));
+                return precision;
+            }
+
+            int decimalPointIndex = text.IndexOf('.');
+            if (decimalPointIndex == -1 || text == "0")
+                return 0;
+
+            return text.Length - decimalPointIndex - 1;
         }
 
         private static Button BuildActionButton(
@@ -324,11 +362,7 @@ namespace Observatory.UI.Settings
             var dropdown = new DropDown
             {
                 DataStore = dictValue.Keys.OrderBy(k => k).ToList(),
-                SelectedValue = dictValue
-                    .FirstOrDefault(kvp =>
-                        kvp.Value.Equals(backingValue.First().GetValue(_plugin.Settings))
-                    )
-                    .Key,
+                SelectedValue = backingValue.First().GetValue(_plugin.Settings),
             };
 
             dropdown.SelectedIndexChanged += (_, _) =>
@@ -336,10 +370,10 @@ namespace Observatory.UI.Settings
                 var selectedKey = dropdown.SelectedValue?.ToString();
                 if (
                     selectedKey != null
-                    && dictValue.TryGetValue(selectedKey, out var selectedValue)
+                    && dictValue.ContainsKey(selectedKey)
                 )
                 {
-                    backingValue.First().SetValue(_plugin.Settings, selectedValue);
+                    backingValue.First().SetValue(_plugin.Settings, selectedKey);
                     SaveSettings();
                 }
             };
